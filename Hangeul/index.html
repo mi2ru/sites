@@ -1,0 +1,1434 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<meta name="description" content="ハングルを読めるようになるための単語学習アプリ。TOPIK 1〜2級レベル（国立国語院「国際通用韓国語標準教育課程」語彙 1級735語・2級1,100語）の単語を、字母の組み立て・意味の4択・ハングル入力の3ステージで学びます。" />
+<link rel="icon" href="data:," />
+<title>ハングル学習アプリ</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f4f6f8;
+    --surface: #ffffff;
+    --surface-alt: #e9edf2;
+    --text: #1b2a4a;
+    --dim: #5b6b82;
+    --border: #d5dce6;
+    --accent: #1f6f8b;
+    --on-accent: #ffffff;
+    --vermillion: #c8402a;
+    --stage3: #5b9db5;
+    --stage2: #9dc3d1;
+    --stage1: #d3e2e9;
+    --shadow: 0 1px 3px rgba(27,42,74,0.08);
+    --key-shadow: 0 1px 2px rgba(27,42,74,0.18);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0e1626;
+      --surface: #16223a;
+      --surface-alt: #1d2c49;
+      --text: #e8edf5;
+      --dim: #9fb0c7;
+      --border: #2b3d5e;
+      --accent: #4db3d4;
+      --on-accent: #0e1626;
+      --vermillion: #e0705c;
+      --stage3: #3d7d96;
+      --stage2: #2c5a6e;
+      --stage1: #22404f;
+      --shadow: 0 1px 3px rgba(0,0,0,0.35);
+      --key-shadow: 0 1px 2px rgba(0,0,0,0.45);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", system-ui, sans-serif;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+    -webkit-text-size-adjust: 100%;
+  }
+  button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; min-height: 2.25rem; -webkit-tap-highlight-color: transparent; }
+  button:disabled { cursor: default; }
+  input { font: inherit; }
+  .font-hangul { font-family: "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", "Hiragino Sans", sans-serif; }
+  .font-display { font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif; }
+  .font-romaji { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: 0.02em; }
+  .wrap { margin: 0 auto; width: 100%; max-width: 42rem; padding: 0 1rem; }
+  header.top { display: flex; align-items: center; gap: 0.5rem; padding: 0.75rem 0 0.5rem; }
+  nav.tabs { display: flex; flex: 1; gap: 0.25rem; }
+  .tab-btn { border-radius: 999px; padding: 0.5rem 1rem; font-size: 0.875rem; font-weight: 600; background: var(--surface); color: var(--dim); }
+  .tab-btn[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+  .banjul-btn { border-radius: 999px; padding: 0.5rem 1rem; font-size: 0.875rem; font-weight: 600; background: var(--accent); color: var(--on-accent); }
+  .error { margin: 0 0 0.75rem; border-radius: 0.75rem; background: var(--surface); padding: 0.75rem 1rem; font-size: 0.875rem; color: var(--vermillion); }
+  .meta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.5rem 0; font-size: 0.75rem; font-weight: 600; }
+  .chip { border-radius: 999px; background: var(--surface); padding: 0.375rem 0.75rem; }
+  .chip.accent { color: var(--accent); }
+  .chip.review { background: var(--vermillion); color: #fff; }
+  .dots { display: flex; align-items: center; gap: 0.25rem; }
+  .dot { width: 0.5rem; height: 0.5rem; border-radius: 999px; background: var(--border); }
+  .dot.on { background: var(--accent); }
+  .dots .count { margin-left: 0.25rem; color: var(--dim); }
+  .session { margin-left: auto; color: var(--dim); }
+  .card { border-radius: 1.5rem; background: var(--surface); box-shadow: var(--shadow); }
+  .prompt-card { padding: 2rem 1.25rem; text-align: center; }
+  .prompt-label { margin: 0; font-size: 0.875rem; color: var(--dim); }
+  .prompt-romaji { margin: 0.75rem 0 0; font-size: 2.25rem; font-weight: 700; overflow-wrap: anywhere; }
+  .prompt-hangul { margin: 0.75rem 0 0; font-size: 3.75rem; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+  .prompt-ja { margin: 0.75rem 0 0; font-size: 2.25rem; font-weight: 700; overflow-wrap: anywhere; }
+  @media (min-width: 640px) {
+    .prompt-romaji, .prompt-ja { font-size: 3rem; }
+    .prompt-hangul { font-size: 4.5rem; }
+  }
+  .prompt-sub { margin: 0.75rem 0 0; font-size: 1rem; }
+  .prompt-sub .pos { margin-left: 0.5rem; font-size: 0.875rem; color: var(--dim); }
+  .prompt-pos { margin: 0.75rem 0 0; font-size: 0.875rem; color: var(--dim); }
+  .choices { margin-top: 1rem; display: grid; grid-template-columns: 1fr; gap: 0.5rem; }
+  @media (min-width: 640px) { .choices { grid-template-columns: 1fr 1fr; } }
+  .choice { border-radius: 1rem; padding: 1rem; text-align: left; font-size: 1.125rem; font-weight: 600; background: var(--surface); box-shadow: 0 1px 2px rgba(27,42,74,0.12); }
+  .choice.answer { background: var(--accent); color: var(--on-accent); }
+  .choice.wrong { background: var(--vermillion); color: #fff; }
+  .answer-box { margin-top: 1rem; min-height: 5rem; display: flex; align-items: center; justify-content: center; border-radius: 1rem; border: 2px dashed var(--border); background: var(--surface); padding: 0 1rem; text-align: center; }
+  .answer-text { font-size: 3rem; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+  .answer-text .composing { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 4px; text-underline-offset: 8px; }
+  .answer-hint { font-size: 0.875rem; color: var(--dim); }
+  .kb-controls { margin-top: 0.75rem; display: flex; align-items: center; justify-content: space-between; padding: 0 0.25rem; }
+  .romaji-toggle { display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; font-weight: 600; cursor: pointer; min-height: 2.25rem; }
+  .romaji-toggle input { width: 1.25rem; height: 1.25rem; accent-color: var(--accent); margin: 0; }
+  .clear-btn { border-radius: 999px; background: var(--surface); padding: 0.5rem 1rem; font-size: 0.875rem; font-weight: 600; color: var(--dim); }
+  .clear-btn:disabled { opacity: 0.4; }
+  .keyboard { margin-top: 0.5rem; border-radius: 1rem; background: var(--surface-alt); padding: 0.5rem; }
+  .kb-row { display: flex; gap: 0.375rem; margin-bottom: 0.375rem; }
+  .kb-row:last-child { margin-bottom: 0; }
+  .kb-key { flex: 1 1 0; min-width: 0; min-height: 3rem; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 0.5rem; background: var(--surface); padding: 0.25rem 0; box-shadow: var(--key-shadow); }
+  .kb-key:active { background: var(--surface-alt); }
+  .kb-key:disabled { opacity: 0.5; }
+  .kb-key.wide { flex-grow: 1.4; }
+  .kb-key.shift-on { background: var(--accent); color: var(--on-accent); }
+  .kb-jamo { font-size: 1.25rem; line-height: 1; }
+  .kb-icon { font-size: 1rem; line-height: 1; }
+  .kb-rom { font-size: 0.625rem; line-height: 1.25; color: var(--dim); }
+  .kb-key.shift-on .kb-rom { color: inherit; opacity: 0.8; }
+  .kb-spacer { flex: 0.5 1 0; }
+  .feedback { margin-top: 1rem; border-radius: 1.5rem; padding: 1.25rem; background: var(--surface); }
+  .feedback.correct { background: var(--accent); color: var(--on-accent); }
+  .fb-head { margin: 0; font-size: 1.25rem; font-weight: 700; }
+  .feedback:not(.correct) .fb-head { color: var(--vermillion); }
+  .fb-word { margin: 0.5rem 0 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.75rem; }
+  .fb-hangul { font-size: 2.25rem; font-weight: 700; }
+  .fb-romaji { font-size: 1.125rem; }
+  .fb-ja { font-size: 1.125rem; font-weight: 600; }
+  .fb-meta { color: var(--dim); }
+  .feedback.correct .fb-meta { color: inherit; opacity: 0.8; }
+  .fb-pron { margin: 0.25rem 0 0; font-size: 0.875rem; color: var(--dim); }
+  .feedback.correct .fb-pron { color: inherit; opacity: 0.85; }
+  .key-guide { margin-top: 1rem; border-radius: 1rem; background: var(--surface-alt); padding: 0.75rem 1rem; }
+  .key-guide h3 { margin: 0; font-size: 0.875rem; font-weight: 700; }
+  .key-seq { margin-top: 0.5rem; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .syllable-keys { display: flex; align-items: center; gap: 0.625rem; border-radius: 0.75rem; background: var(--surface); padding: 0.5rem 0.75rem; }
+  .syllable-keys .syl { font-size: 1.5rem; line-height: 1; font-weight: 700; }
+  .taps { display: flex; align-items: center; gap: 0.25rem; }
+  .tap-arrow { font-size: 0.875rem; color: var(--dim); }
+  .tap-key { display: inline-flex; min-width: 2.25rem; flex-direction: column; align-items: center; justify-content: center; border-radius: 0.5rem; background: var(--surface-alt); padding: 0.25rem 0.375rem; box-shadow: var(--key-shadow); }
+  .tap-jamo { font-size: 1.125rem; line-height: 1; }
+  .tap-shift { margin-right: 0.125rem; font-size: 0.875rem; font-weight: 700; color: var(--accent); }
+  .tap-rom { margin-top: 0.125rem; font-size: 0.625rem; line-height: 1.25; color: var(--dim); }
+  .key-guide .note { margin: 0.5rem 0 0; font-size: 0.75rem; line-height: 1.6; color: var(--dim); }
+  .fb-next-note { margin: 0.75rem 0 0; font-size: 0.875rem; font-weight: 600; color: var(--accent); }
+  .feedback.correct .fb-next-note { color: inherit; opacity: 0.9; }
+  .fb-unlock { margin: 0.75rem 0 0; border-radius: 0.75rem; background: var(--vermillion); padding: 0.75rem 1rem; font-weight: 700; color: #fff; }
+  .next-btn { margin-top: 1rem; width: 100%; border-radius: 1rem; padding: 1rem; font-size: 1.125rem; font-weight: 700; background: var(--text); color: var(--bg); }
+  .feedback.correct .next-btn { background: var(--surface); color: var(--text); }
+  .submit-btn { margin-top: 1rem; width: 100%; border-radius: 1rem; padding: 1rem; font-size: 1.125rem; font-weight: 700; background: var(--text); color: var(--bg); }
+  .submit-btn:disabled { opacity: 0.4; }
+  .study-footer { margin-top: 1rem; padding-bottom: 1rem; text-align: center; font-size: 0.75rem; color: var(--dim); }
+  .study-footer p { margin: 0.25rem 0; }
+  .section-card { margin-top: 1rem; border-radius: 1.5rem; background: var(--surface); box-shadow: var(--shadow); padding: 1.25rem; }
+  .section-card:first-child { margin-top: 0.5rem; }
+  .section-card h2 { margin: 0; font-size: 1.125rem; font-weight: 700; }
+  .section-card h2 .sub { margin-left: 0.5rem; font-size: 0.875rem; font-weight: 400; color: var(--dim); }
+  .section-card p { line-height: 1.7; }
+  .dim { color: var(--dim); }
+  .small { font-size: 0.875rem; }
+  .accent-text { color: var(--accent); font-weight: 600; }
+  .unlock-bar { margin-top: 1rem; }
+  .unlock-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; font-size: 0.875rem; }
+  .unlock-head .label { font-weight: 600; }
+  .unlock-head .value { color: var(--dim); white-space: nowrap; }
+  .unlock-head .value.met { font-weight: 700; color: var(--accent); }
+  .bar-track { position: relative; margin-top: 0.375rem; height: 0.75rem; border-radius: 999px; background: var(--surface-alt); }
+  .bar-fill { height: 100%; border-radius: 999px; background: var(--accent); transition: width 0.3s; }
+  .bar-target { position: absolute; top: -3px; height: 18px; width: 2px; background: var(--vermillion); }
+  .bucket-bar { margin-top: 0.75rem; display: flex; height: 1rem; overflow: hidden; border-radius: 999px; background: var(--surface-alt); }
+  .bucket-bar .seg-mastered { background: var(--accent); }
+  .bucket-bar .seg-stage3 { background: var(--stage3); }
+  .bucket-bar .seg-stage2 { background: var(--stage2); }
+  .bucket-bar .seg-stage1 { background: var(--stage1); }
+  dl.bucket-stats { margin: 0.75rem 0 0; display: grid; grid-template-columns: 1fr 1fr; column-gap: 1rem; row-gap: 0.25rem; font-size: 0.875rem; }
+  @media (min-width: 640px) { dl.bucket-stats { grid-template-columns: repeat(5, 1fr); } }
+  .bucket-stat { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
+  .bucket-stat dt { color: var(--dim); }
+  .bucket-stat dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .howto { font-size: 0.875rem; line-height: 1.7; }
+  .howto ul { margin: 0.5rem 0 0; padding-left: 1.25rem; }
+  .howto li { margin: 0.25rem 0; }
+  .howto h2.mt { margin-top: 1.25rem; }
+  .reset-btn { margin-top: 0.75rem; border-radius: 1rem; background: var(--surface-alt); padding: 0.75rem 1.25rem; font-weight: 700; color: var(--vermillion); }
+  .reset-confirm { margin-top: 0.75rem; display: flex; gap: 0.5rem; }
+  .reset-confirm button { flex: 1; border-radius: 1rem; padding: 0.75rem; font-weight: 700; }
+  .reset-yes { background: var(--vermillion); color: #fff; }
+  .reset-no { background: var(--surface-alt); }
+  .words-filters { display: flex; flex-wrap: wrap; gap: 0.375rem; padding: 0.5rem 0; }
+  .filter-btn { border-radius: 999px; padding: 0.5rem 0.875rem; font-size: 0.875rem; font-weight: 600; background: var(--surface); color: var(--dim); }
+  .filter-btn[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+  .filter-btn.small { padding: 0.375rem 0.75rem; font-size: 0.75rem; min-height: 2.25rem; }
+  .filter-btn.small[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+  .search-input { flex: 1; min-width: 10rem; min-height: 2.25rem; border: none; border-radius: 999px; background: var(--surface); padding: 0.5rem 1rem; font-size: 0.875rem; color: var(--text); outline: none; }
+  .search-input::placeholder { color: var(--dim); }
+  .words-count { margin: 0; padding-bottom: 0.5rem; font-size: 0.75rem; color: var(--dim); }
+  ul.word-list { margin: 0; padding: 0; list-style: none; overflow: hidden; border-radius: 1.5rem; background: var(--surface); box-shadow: var(--shadow); }
+  .word-row { display: flex; align-items: center; gap: 0.75rem; border-bottom: 1px solid var(--border); padding: 0.75rem 1rem; }
+  .word-row:last-child { border-bottom: none; }
+  .word-hangul { min-width: 7rem; }
+  .word-hangul .h { font-size: 1.5rem; font-weight: 700; }
+  .word-hangul .r { display: block; font-size: 0.75rem; color: var(--dim); }
+  .word-main { flex: 1; min-width: 0; }
+  .word-main .ja { margin: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .word-main .meta { margin: 0; font-size: 0.75rem; color: var(--dim); }
+  .stage-badge { flex-shrink: 0; border-radius: 999px; padding: 0.25rem 0.625rem; font-size: 0.75rem; font-weight: 600; background: var(--surface-alt); }
+  .stage-badge.mastered { background: var(--accent); color: var(--on-accent); }
+  .stage-badge.unattempted { color: var(--dim); }
+  .words-empty { padding: 2rem 1.25rem; text-align: center; font-size: 0.875rem; color: var(--dim); }
+  .more-btn { margin-top: 0.75rem; width: 100%; border-radius: 1rem; background: var(--surface); padding: 0.875rem; font-weight: 700; box-shadow: var(--shadow); }
+  .modal-backdrop { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center; background: rgba(0,0,0,0.5); }
+  @media (min-width: 640px) { .modal-backdrop { align-items: center; } }
+  .modal { max-height: 92dvh; width: 100%; max-width: 48rem; overflow-y: auto; border-radius: 1.5rem 1.5rem 0 0; background: var(--surface); padding: 1rem 1rem calc(1rem + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); }
+  @media (min-width: 640px) { .modal { border-radius: 1.5rem; } }
+  .modal-head { margin-bottom: 0.5rem; display: flex; align-items: center; justify-content: space-between; }
+  .modal-head h2 { margin: 0; font-size: 1.25rem; font-weight: 700; }
+  .modal-head h2 .kr { font-size: 1rem; font-weight: 400; color: var(--dim); }
+  .modal-close { border-radius: 999px; background: var(--surface-alt); padding: 0.5rem 1rem; font-size: 0.875rem; font-weight: 600; }
+  .modal p.desc { margin: 0 0 0.75rem; font-size: 0.875rem; color: var(--dim); line-height: 1.7; }
+  .modal h3 { margin: 1.25rem 0 0.5rem; font-size: 1rem; font-weight: 700; }
+  .table-scroll { overflow-x: auto; }
+  table.banjul { border-collapse: collapse; text-align: center; }
+  table.banjul th, table.banjul td { padding: 0.25rem; }
+  table.banjul thead th .jamo, table.banjul tbody th .jamo, table.banjul td .syl { font-size: 1.125rem; }
+  table.banjul .rom { display: block; font-size: 0.625rem; font-weight: 400; color: var(--dim); }
+  table.banjul tbody tr { border-top: 1px solid var(--border); }
+  table.banjul th.corner { position: sticky; left: 0; z-index: 10; background: var(--surface); font-size: 0.625rem; color: var(--dim); white-space: nowrap; }
+  table.banjul tbody th { position: sticky; left: 0; z-index: 10; background: var(--surface); }
+  .pb { padding-bottom: 2rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <nav class="tabs" aria-label="画面切り替え" id="tabs"></nav>
+    <button type="button" class="banjul-btn" id="open-banjul">反切表</button>
+  </header>
+  <p class="error" role="alert" id="error" hidden></p>
+  <div id="screen"></div>
+</div>
+<div id="modal-root"></div>
+
+<script>
+"use strict";
+/* === PURE LOGIC START === */
+// Hangul jamo tables, letter-based romanization, and IME composition logic.
+// Romanization here is a spelling transcription: every jamo maps to a fixed
+// letter sequence and syllables are hyphen-separated, so a romanized word can
+// always be assembled back into exactly one Hangul spelling. It is NOT a
+// pronunciation transcription (batchim neutralization and liaison make real
+// pronunciation differ for some words).
+
+const CHO = ["ㄱ","ㄲ","ㄴ","ㄷ","ㄸ","ㄹ","ㅁ","ㅂ","ㅃ","ㅅ","ㅆ","ㅇ","ㅈ","ㅉ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
+const JUNG = ["ㅏ","ㅐ","ㅑ","ㅒ","ㅓ","ㅔ","ㅕ","ㅖ","ㅗ","ㅘ","ㅙ","ㅚ","ㅛ","ㅜ","ㅝ","ㅞ","ㅟ","ㅠ","ㅡ","ㅢ","ㅣ"];
+const JONG = ["","ㄱ","ㄲ","ㄳ","ㄴ","ㄵ","ㄶ","ㄷ","ㄹ","ㄺ","ㄻ","ㄼ","ㄽ","ㄾ","ㄿ","ㅀ","ㅁ","ㅂ","ㅄ","ㅅ","ㅆ","ㅇ","ㅈ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
+const CHO_ROM = ["g","kk","n","d","tt","r","m","b","pp","s","ss","","j","jj","ch","k","t","p","h"];
+const JUNG_ROM = ["a","ae","ya","yae","eo","e","yeo","ye","o","wa","wae","oe","yo","u","wo","we","wi","yu","eu","ui","i"];
+const JONG_ROM = ["","g","kk","gs","n","nj","nh","d","l","lg","lm","lb","ls","lt","lp","lh","m","b","bs","s","ss","ng","j","ch","k","t","p","h"];
+
+const S_BASE = 0xac00;
+const S_COUNT = 19 * 21 * 28;
+
+function decomposeSyllable(ch) {
+  const code = ch.codePointAt(0);
+  if (code === undefined) return null;
+  const idx = code - S_BASE;
+  if (idx < 0 || idx >= S_COUNT) return null;
+  const jong = idx % 28;
+  const jung = Math.floor(idx / 28) % 21;
+  const cho = Math.floor(idx / (28 * 21));
+  return { cho, jung, jong };
+}
+
+function composeSyllable(cho, jung, jong) {
+  return String.fromCodePoint(S_BASE + (cho * 21 + jung) * 28 + jong);
+}
+
+/* Letter romanization of a Hangul word, syllables hyphen-separated. */
+function romanize(word) {
+  const parts = [];
+  for (const ch of word) {
+    const d = decomposeSyllable(ch);
+    if (!d) { parts.push(ch); continue; }
+    parts.push((CHO_ROM[d.cho] || "") + (JUNG_ROM[d.jung] || "") + (JONG_ROM[d.jong] || ""));
+  }
+  return parts.join("-");
+}
+
+/* Keyboard key sequence: the taps on the two-set keyboard that compose a
+   word, grouped by syllable, in press order. Tense consonants and ㅒ/ㅖ are
+   shift + base key; compound vowels and double batchim are their two
+   component jamo in sequence (the IME combines them). */
+const SHIFT_BASE = { "ㄲ":"ㄱ", "ㄸ":"ㄷ", "ㅃ":"ㅂ", "ㅆ":"ㅅ", "ㅉ":"ㅈ", "ㅒ":"ㅐ", "ㅖ":"ㅔ" };
+const COMPOUND_VOWEL_PARTS = {
+  "ㅘ":["ㅗ","ㅏ"], "ㅙ":["ㅗ","ㅐ"], "ㅚ":["ㅗ","ㅣ"],
+  "ㅝ":["ㅜ","ㅓ"], "ㅞ":["ㅜ","ㅔ"], "ㅟ":["ㅜ","ㅣ"], "ㅢ":["ㅡ","ㅣ"]
+};
+const DOUBLE_JONG_PARTS = {
+  "ㄳ":["ㄱ","ㅅ"], "ㄵ":["ㄴ","ㅈ"], "ㄶ":["ㄴ","ㅎ"], "ㄺ":["ㄹ","ㄱ"],
+  "ㄻ":["ㄹ","ㅁ"], "ㄼ":["ㄹ","ㅂ"], "ㄽ":["ㄹ","ㅅ"], "ㄾ":["ㄹ","ㅌ"],
+  "ㄿ":["ㄹ","ㅍ"], "ㅀ":["ㄹ","ㅎ"], "ㅄ":["ㅂ","ㅅ"]
+};
+
+function tapFor(jamo, kind) {
+  const base = SHIFT_BASE[jamo];
+  return base ? { key: base, shift: true, jamo, kind } : { key: jamo, shift: false, jamo, kind };
+}
+
+function keySequence(word) {
+  const result = [];
+  for (const ch of word) {
+    const d = decomposeSyllable(ch);
+    if (!d) { result.push({ syllable: ch, taps: [] }); continue; }
+    const taps = [];
+    const cho = CHO[d.cho];
+    if (cho) taps.push(tapFor(cho, "cho"));
+    const jung = JUNG[d.jung];
+    if (jung) {
+      const parts = COMPOUND_VOWEL_PARTS[jung];
+      if (parts) { taps.push(tapFor(parts[0], "jung")); taps.push(tapFor(parts[1], "jung")); }
+      else taps.push(tapFor(jung, "jung"));
+    }
+    const jong = d.jong !== 0 ? JONG[d.jong] : "";
+    if (jong) {
+      const parts = DOUBLE_JONG_PARTS[jong];
+      if (parts) { taps.push(tapFor(parts[0], "cho")); taps.push(tapFor(parts[1], "cho")); }
+      else taps.push(tapFor(jong, "cho"));
+    }
+    result.push({ syllable: ch, taps });
+  }
+  return result;
+}
+
+/* IME composition */
+const COMPOUND_VOWEL = { "8,0":9, "8,1":10, "8,20":11, "13,4":14, "13,5":15, "13,20":16, "18,20":19 };
+const VOWEL_BASE = { 9:8, 10:8, 11:8, 14:13, 15:13, 16:13, 19:18 };
+const CHO_TO_JONG = { 0:1, 1:2, 2:4, 3:7, 5:8, 6:16, 7:17, 9:19, 10:20, 11:21, 12:22, 14:23, 15:24, 16:25, 17:26, 18:27 };
+const DOUBLE_JONG = { "1,9":3, "4,12":5, "4,18":6, "8,0":9, "8,6":10, "8,7":11, "8,9":12, "8,16":13, "8,17":14, "8,18":15, "17,9":18 };
+const JONG_SPLIT = {
+  1:[0,0], 2:[0,1], 3:[1,9], 4:[0,2], 5:[4,12], 6:[4,18], 7:[0,3], 8:[0,5],
+  9:[8,0], 10:[8,6], 11:[8,7], 12:[8,9], 13:[8,16], 14:[8,17], 15:[8,18],
+  16:[0,6], 17:[0,7], 18:[17,9], 19:[0,9], 20:[0,10], 21:[0,11], 22:[0,12],
+  23:[0,14], 24:[0,15], 25:[0,16], 26:[0,17], 27:[0,18]
+};
+const JONG_REDUCE = { 3:1, 5:4, 6:4, 9:8, 10:8, 11:8, 12:8, 13:8, 14:8, 15:8, 18:17 };
+
+const EMPTY_IME = { committed: "", composing: null };
+
+function composingText(c) {
+  if (!c) return "";
+  if (c.cho !== null && c.jung !== null) return composeSyllable(c.cho, c.jung, c.jong);
+  if (c.cho !== null) return CHO[c.cho] || "";
+  if (c.jung !== null) return JUNG[c.jung] || "";
+  return "";
+}
+function imeText(s) { return s.committed + composingText(s.composing); }
+function commitComposing(s) {
+  return { committed: s.committed + composingText(s.composing), composing: null };
+}
+
+function imeInputConsonant(s, cho) {
+  const c = s.composing;
+  if (!c) return { committed: s.committed, composing: { cho, jung: null, jong: 0 } };
+  if (c.jung === null) {
+    const done = commitComposing(s);
+    return { committed: done.committed, composing: { cho, jung: null, jong: 0 } };
+  }
+  if (c.cho === null) {
+    const done = commitComposing(s);
+    return { committed: done.committed, composing: { cho, jung: null, jong: 0 } };
+  }
+  if (c.jong === 0) {
+    const jong = CHO_TO_JONG[cho];
+    if (jong !== undefined) return { committed: s.committed, composing: { cho: c.cho, jung: c.jung, jong } };
+    const done = commitComposing(s);
+    return { committed: done.committed, composing: { cho, jung: null, jong: 0 } };
+  }
+  const dbl = DOUBLE_JONG[c.jong + "," + cho];
+  if (dbl !== undefined) return { committed: s.committed, composing: { cho: c.cho, jung: c.jung, jong: dbl } };
+  const done = commitComposing(s);
+  return { committed: done.committed, composing: { cho, jung: null, jong: 0 } };
+}
+
+function imeInputVowel(s, jung) {
+  const c = s.composing;
+  if (!c) return { committed: s.committed, composing: { cho: null, jung, jong: 0 } };
+  if (c.jung === null) return { committed: s.committed, composing: { cho: c.cho, jung, jong: c.jong } };
+  if (c.jong === 0) {
+    const combined = COMPOUND_VOWEL[c.jung + "," + jung];
+    if (combined !== undefined) return { committed: s.committed, composing: { cho: c.cho, jung: combined, jong: 0 } };
+    const done = commitComposing(s);
+    return { committed: done.committed, composing: { cho: null, jung, jong: 0 } };
+  }
+  const split = JONG_SPLIT[c.jong];
+  if (!split || c.cho === null) {
+    const done = commitComposing(s);
+    return { committed: done.committed, composing: { cho: null, jung, jong: 0 } };
+  }
+  return {
+    committed: s.committed + composeSyllable(c.cho, c.jung, split[0]),
+    composing: { cho: split[1], jung, jong: 0 }
+  };
+}
+
+function imeBackspace(s) {
+  const c = s.composing;
+  if (c) {
+    if (c.jong !== 0) return { committed: s.committed, composing: { cho: c.cho, jung: c.jung, jong: JONG_REDUCE[c.jong] || 0 } };
+    if (c.jung !== null) {
+      const base = VOWEL_BASE[c.jung];
+      if (base !== undefined) return { committed: s.committed, composing: { cho: c.cho, jung: base, jong: 0 } };
+      if (c.cho !== null) return { committed: s.committed, composing: { cho: c.cho, jung: null, jong: 0 } };
+      return { committed: s.committed, composing: null };
+    }
+    return { committed: s.committed, composing: null };
+  }
+  if (s.committed.length === 0) return s;
+  const chars = Array.from(s.committed);
+  const last = chars[chars.length - 1] || "";
+  const rest = chars.slice(0, -1).join("");
+  const d = decomposeSyllable(last);
+  if (!d) return { committed: rest, composing: null };
+  if (d.jong !== 0) {
+    return { committed: rest, composing: { cho: d.cho, jung: d.jung, jong: JONG_REDUCE[d.jong] || 0 } };
+  }
+  const base = VOWEL_BASE[d.jung];
+  if (base !== undefined) return { committed: rest, composing: { cho: d.cho, jung: base, jong: 0 } };
+  return { committed: rest, composing: { cho: d.cho, jung: null, jong: 0 } };
+}
+
+/* Word dataset: NIKL (National Institute of Korean Language) "International
+   Standard Curriculum for Korean" vocabulary — level 1 (735 words) and
+   level 2 (1,100 words), used under the Korea Open Government License
+   (KOGL) Type 1 with attribution. TOPIK publishes no official word list;
+   this is the documented TOPIK I (levels 1-2) approximation. Japanese
+   glosses are the first sense from NIKL's Basic Korean Dictionary, Japanese
+   edition (krdict.korean.go.kr). `pron` is a pronunciation-based
+   romanization guide shown only in answer feedback; quiz prompts use the
+   letter-based romanization above.
+   Row shape: [id, level, hangul, japanese, partOfSpeechJa, pronGuide] */
+const WORD_ROWS = [["L1-0",1,"가게","店・商店","名詞","gage"],["L1-1",1,"가격","価格・値段・値打ち","名詞","gagyeok"],["L1-2",1,"가구","家具","名詞","gagu"],["L1-3",1,"가깝다","近い","形容詞","gakkapda"],["L1-4",1,"가다","行く・移る","動詞","gada"],["L1-5",1,"가르치다","教える","動詞","gareuchida"],["L1-6",1,"가방","かばん・バッグ","名詞","gabang"],["L1-7",1,"가볍다","軽い","形容詞","gabyeopda"],["L1-8",1,"가수","歌手・歌い手","名詞","gasu"],["L1-9",1,"가요","歌謡・歌","名詞","gayo"],["L1-10",1,"가운데","中・中央・中間","名詞","gaunde"],["L1-11",1,"가을","秋","名詞","gaeul"],["L1-12",1,"가장","最も・一番・何よりも","副詞","gajang"],["L1-13",1,"가족","家族","名詞","gajok"],["L1-14",1,"가지","種類・種","依存名詞","gaji"],["L1-15",1,"가지다","持つ・携える","動詞","gajida"],["L1-16",1,"갈비","カルビ・ばら肉","名詞","galbi"],["L1-17",1,"갈비탕","カルビタン","名詞","galbitang"],["L1-18",1,"갈아타다","乗り換える","動詞","garatada"],["L1-19",1,"감","柿","名詞","gam"],["L1-20",1,"감기","風邪・感冒","名詞","gamgi"],["L1-21",1,"감사","感謝","名詞","gamsa"],["L1-22",1,"값","値・値段・価格","名詞","gap"],["L1-23",1,"같다","同じだ","形容詞","gatda"],["L1-24",1,"같이","一緒に","副詞","gachi"],["L1-25",1,"개","犬","名詞","gae"],["L1-26",1,"개","個","依存名詞","gae"],["L1-27",1,"거기","そこ・そちら","代名詞","geogi"],["L1-28",1,"거실","居間・リビングルーム・茶の間","名詞","geosil"],["L1-29",1,"건강","健康","名詞","geongang"],["L1-30",1,"건너편","向かい側・向こう側","名詞","geonneopyeon"],["L1-31",1,"건물","建物","名詞","geonmul"],["L1-32",1,"걷다","歩く","動詞","geotda"],["L1-33",1,"걸다","掛ける","動詞","geolda"],["L1-34",1,"걸리다","掛かる","動詞","geollida"],["L1-35",1,"것","こと・の・物","依存名詞","geot"],["L1-36",1,"게임","ゲーム・遊びごと","名詞","geim"],["L1-37",1,"겨울","冬・冬季","名詞","gyeoul"],["L1-38",1,"계속","続けて","副詞・名詞","gyesok"],["L1-39",1,"계시다","いらっしゃる","動詞","gyesida"],["L1-40",1,"계절","季節","名詞","gyejeol"],["L1-41",1,"계획","計画・プラン","名詞","gyehoek"],["L1-42",1,"고기","肉","名詞","gogi"],["L1-43",1,"고르다","選ぶ・選択する","動詞","goreuda"],["L1-44",1,"고맙다","有難い","形容詞","gomapda"],["L1-45",1,"고양이","猫","名詞","goyangi"],["L1-46",1,"고프다","空く・減る","形容詞","gopeuda"],["L1-47",1,"고향","故郷・郷里・国","名詞","gohyang"],["L1-48",1,"곳","所","名詞","got"],["L1-49",1,"공부","勉強・勉学・学習","名詞","gongbu"],["L1-50",1,"공원","公園","名詞","gongwon"],["L1-51",1,"공책","ノート・ノートブック","名詞","gongchaek"],["L1-52",1,"공항","空港・エアポート","名詞","gonghang"],["L1-53",1,"과일","果物・フルーツ","名詞","gwail"],["L1-54",1,"괜찮다","大丈夫だ・構わない","形容詞","gwaenchanta"],["L1-55",1,"교실","教室","名詞","gyosil"],["L1-56",1,"교통","交通・通行","名詞","gyotong"],["L1-57",1,"구","九","数詞・冠形詞","gu"],["L1-58",1,"구경","見物","名詞","gugyeong"],["L1-59",1,"구두","靴","名詞","gudu"],["L1-60",1,"구십","九十","数詞・冠形詞","gusip"],["L1-61",1,"구월","九月","名詞","guwol"],["L1-62",1,"국적","国籍","名詞","gukjeok"],["L1-63",1,"권","冊","依存名詞","gwon"],["L1-64",1,"귀","耳","名詞","gwi"],["L1-65",1,"귤","みかん","名詞","gyul"],["L1-66",1,"그","その","冠形詞・代名詞","geu"],["L1-67",1,"그것","それ","代名詞","geugeot"],["L1-68",1,"그래","そう","感嘆詞","geurae"],["L1-69",1,"그래서","だから・それで","副詞","geuraeseo"],["L1-70",1,"그러니까","それ故","副詞","geureonikka"],["L1-71",1,"그러면","だったら","副詞","geureomyeon"],["L1-72",1,"그런데","しかし","副詞","geureonde"],["L1-73",1,"그럼","それなら・ならば","副詞","geureom"],["L1-74",1,"그럼","そうだとも・そうとも・もちろん","感嘆詞","geureom"],["L1-75",1,"그렇다","そのとおりだ","形容詞","geureota"],["L1-76",1,"그렇지만","しかし","副詞","geureochiman"],["L1-77",1,"그릇","器・食器・入れ物","名詞","geureut"],["L1-78",1,"그리고","そして","副詞","geurigo"],["L1-79",1,"그리다","描く","動詞","geurida"],["L1-80",1,"그림","絵・絵画","名詞","geurim"],["L1-81",1,"그저께","一昨日","副詞・名詞","geujeokke"],["L1-82",1,"그쪽","そちら・そっち・そちら側","代名詞","geujjok"],["L1-83",1,"극장","劇場・芝居小屋・映画館","名詞","geukjang"],["L1-84",1,"근처","近所・近く・近辺","名詞","geuncheo"],["L1-85",1,"글","文・文章・文書","名詞","geul"],["L1-86",1,"글쎄요","そうですね","感嘆詞","geulsseyo"],["L1-87",1,"금요일","金曜日","名詞","geumyoil"],["L1-88",1,"기간","期間","名詞","gigan"],["L1-89",1,"기다리다","待つ","動詞","gidarida"],["L1-90",1,"기분","気分・気持ち","名詞","gibun"],["L1-91",1,"기쁘다","嬉しい","形容詞","gippeuda"],["L1-92",1,"기숙사","寮・寄宿舎","名詞","gisuksa"],["L1-93",1,"기차","汽車・列車・電車","名詞","gicha"],["L1-94",1,"길","道・路・道路","名詞","gil"],["L1-95",1,"길다","長い","形容詞","gilda"],["L1-96",1,"김밥","海苔巻き","名詞","gimbap"],["L1-97",1,"김치","キムチ","名詞","gimchi"],["L1-98",1,"김치찌개","キムチチゲ","名詞","gimchijjigae"],["L1-99",1,"깨끗하다","綺麗だ","形容詞","kkaekkeutada"],["L1-100",1,"꼭","きっちり","副詞","kkok"],["L1-101",1,"꽃","花","名詞","kkot"],["L1-102",1,"끄다","消す","動詞","kkeuda"],["L1-103",1,"끝나다","終わる・済む","動詞","kkeunnada"],["L1-104",1,"나","私・僕・俺","代名詞・名詞","na"],["L1-105",1,"나가다","出る","動詞","nagada"],["L1-106",1,"나다","出来る・生える","動詞","nada"],["L1-107",1,"나라","国・国家","名詞","nara"],["L1-108",1,"나무","木・樹・樹木","名詞","namu"],["L1-109",1,"나쁘다","悪い","形容詞","nappeuda"],["L1-110",1,"나오다","出る","動詞","naoda"],["L1-111",1,"나중","後・後程","名詞","najung"],["L1-112",1,"날","日・日日","名詞・依存名詞","nal"],["L1-113",1,"날씨","天気・気候・天候","名詞","nalssi"],["L1-114",1,"날짜","日にち・日数","名詞","naljja"],["L1-115",1,"남대문","南大門","名詞","namdaemun"],["L1-116",1,"남동생","弟","名詞","namdongsaeng"],["L1-117",1,"남산","南山","名詞","namsan"],["L1-118",1,"남자","男・男子・男性","名詞","namja"],["L1-119",1,"남편","夫・主人・旦那","名詞","nampyeon"],["L1-120",1,"낮","昼・昼間・日中","名詞","nat"],["L1-121",1,"낮다","低い","形容詞","natda"],["L1-122",1,"내","私・僕・俺","代名詞","nae"],["L1-123",1,"내년","来年・翌年・明年","名詞","naenyeon"],["L1-124",1,"내리다","降る","動詞","naerida"],["L1-125",1,"내일","明日","名詞・副詞","naeil"],["L1-126",1,"냉면","冷麺","名詞","naengmyeon"],["L1-127",1,"너","お前・君","代名詞","neo"],["L1-128",1,"너무","あまりに","副詞","neomu"],["L1-129",1,"넓다","広い","形容詞","neolda"],["L1-130",1,"넣다","入れる","動詞","neota"],["L1-131",1,"네","四つの","冠形詞","ne"],["L1-132",1,"네","はい","感嘆詞","ne"],["L1-133",1,"넷","四","数詞","net"],["L1-134",1,"년","年","依存名詞","nyeon"],["L1-135",1,"노래","歌・唄・歌曲","名詞","norae"],["L1-136",1,"노래방","カラオケ","名詞","noraebang"],["L1-137",1,"놀다","遊ぶ","動詞","nolda"],["L1-138",1,"농구","バスケットボール","名詞","nonggu"],["L1-139",1,"높다","高い","形容詞","nopda"],["L1-140",1,"누구","誰","代名詞","nugu"],["L1-141",1,"누나","姉","名詞","nuna"],["L1-142",1,"눈","目・眼","名詞","nun"],["L1-143",1,"눈","雪","名詞","nun"],["L1-144",1,"뉴스","ニュース","名詞","nyuseu"],["L1-145",1,"늦다","遅れる・遅刻する・間に合わない","形容詞・動詞","neutda"],["L1-146",1,"다","全て・全部・みんな","副詞・名詞","da"],["L1-147",1,"다녀오다","行って来る","動詞","danyeooda"],["L1-148",1,"다니다","通う","動詞","danida"],["L1-149",1,"다르다","異なる・違う・相違する","形容詞","dareuda"],["L1-150",1,"다른","他の・別の","冠形詞","dareun"],["L1-151",1,"다리","足・脚","名詞","dari"],["L1-152",1,"다섯","五・五つ","数詞・冠形詞","daseot"],["L1-153",1,"다시","又・再び・もう一度","副詞","dasi"],["L1-154",1,"다음","次","名詞","daeum"],["L1-155",1,"단어","単語","名詞","daneo"],["L1-156",1,"닫다","閉める・閉じる","動詞","datda"],["L1-157",1,"달","月","名詞・依存名詞","dal"],["L1-158",1,"달다","甘い","形容詞","dalda"],["L1-159",1,"담배","煙草","名詞","dambae"],["L1-160",1,"대답","答え・返答・返事","名詞","daedap"],["L1-161",1,"대사관","大使館","名詞","daesagwan"],["L1-162",1,"대학","大学","名詞","daehak"],["L1-163",1,"대학교","大学","名詞","daehakgyo"],["L1-164",1,"대학생","学生・大学生","名詞","daehaksaeng"],["L1-165",1,"대화","対話・話・会話","名詞","daehwa"],["L1-166",1,"더","もっと・ますます・一層","副詞","deo"],["L1-167",1,"덥다","暑い","形容詞","deopda"],["L1-168",1,"도서관","図書館","名詞","doseogwan"],["L1-169",1,"도와주다","助ける・手伝う・手助けする","動詞","dowajuda"],["L1-170",1,"도착","到着","名詞","dochak"],["L1-171",1,"독일","ドイツ・独逸","名詞","dogil"],["L1-172",1,"돈","金・お金・貨幣","名詞","don"],["L1-173",1,"돌아가다","回る・回転する","動詞","doragada"],["L1-174",1,"돌아오다","帰る・戻る","動詞","doraoda"],["L1-175",1,"돕다","手伝う・助ける・手助けする","動詞","dopda"],["L1-176",1,"동대문","東大門","名詞","dongdaemun"],["L1-177",1,"동생","年下の兄弟・弟・妹","名詞","dongsaeng"],["L1-178",1,"동안","間","名詞","dongan"],["L1-179",1,"되다","なる","動詞","doeda"],["L1-180",1,"된장찌개","テンジャンチゲ","名詞","doenjangjjigae"],["L1-181",1,"두","二・二つ","冠形詞","du"],["L1-182",1,"둘","二・二つ","数詞","dul"],["L1-183",1,"뒤","後ろ・後方","名詞","dwi"],["L1-184",1,"드라마","ドラマ","名詞","deurama"],["L1-185",1,"드리다","差し上げる","動詞","deurida"],["L1-186",1,"듣다","聞く・聴く","動詞","deutda"],["L1-187",1,"들다","かかる","動詞","deulda"],["L1-188",1,"들다","持つ・取る","動詞","deulda"],["L1-189",1,"들어가다","入る","動詞","deureogada"],["L1-190",1,"들어오다","入る","動詞","deureooda"],["L1-191",1,"등산","登山・山登り","名詞","deungsan"],["L1-192",1,"따뜻하다","暖かい","形容詞","ttatteutada"],["L1-193",1,"딸","娘","名詞","ttal"],["L1-194",1,"딸기","苺","名詞","ttalgi"],["L1-195",1,"때","時・時刻","依存名詞","ttae"],["L1-196",1,"떡볶이","トッポッキ","名詞","tteokbokki"],["L1-197",1,"또","また・再び・もう一度","副詞","tto"],["L1-198",1,"라면","インスタントラーメン・即席ラーメン","名詞","ramyeon"],["L1-199",1,"러시아","ロシア","名詞","reosia"],["L1-200",1,"마리","匹・頭・羽","依存名詞","mari"],["L1-201",1,"마시다","飲む・吸う・食らう","動詞","masida"],["L1-202",1,"마음","心・気・気質","名詞","maeum"],["L1-203",1,"마흔","四十","数詞・冠形詞","maheun"],["L1-204",1,"만","万・一万","数詞・冠形詞","man"],["L1-205",1,"만나다","落ち合う","動詞","mannada"],["L1-206",1,"만들다","作る・仕立てる・拵える","動詞","mandeulda"],["L1-207",1,"많다","多い・沢山だ・数多い","形容詞","manta"],["L1-208",1,"많이","多く・沢山・数多く","副詞","mani"],["L1-209",1,"말","言葉","名詞","mal"],["L1-210",1,"말다","かける・まい","動詞","malda"],["L1-211",1,"말레이시아","マレーシア","名詞","malleisia"],["L1-212",1,"말씀","お話・お言葉・仰せ","名詞","malsseum"],["L1-213",1,"맑다","清い","形容詞","makda"],["L1-214",1,"맛","味","名詞","mat"],["L1-215",1,"맛없다","まずい・おいしくない","形容詞","maseopda"],["L1-216",1,"맛있다","美味しい・旨い・美味い","形容詞","masitda"],["L1-217",1,"맞다","合う","動詞","matda"],["L1-218",1,"매일","毎日","副詞・名詞","maeil"],["L1-219",1,"맵다","辛い","形容詞","maepda"],["L1-220",1,"머리","頭・頭部","名詞","meori"],["L1-221",1,"먹다","食べる・食う・喰う","動詞","meokda"],["L1-222",1,"먼저","先に・まず・予め","副詞・名詞","meonjeo"],["L1-223",1,"멀다","遠い","形容詞","meolda"],["L1-224",1,"멋있다","素敵だ・格好いい・立派だ","形容詞","meositda"],["L1-225",1,"메뉴","メニュー・献立表","名詞","menyu"],["L1-226",1,"며칠","何日・幾日","名詞","myeochil"],["L1-227",1,"명","名・人","依存名詞","myeong"],["L1-228",1,"몇","いくつ・何〜","数詞・冠形詞","myeot"],["L1-229",1,"모두","みんな・皆・すべて","名詞・副詞","modu"],["L1-230",1,"모레","明後日","副詞・名詞","more"],["L1-231",1,"모르다","知らない・分からない","動詞","moreuda"],["L1-232",1,"모자","帽子","名詞","moja"],["L1-233",1,"목","首","名詞","mok"],["L1-234",1,"목요일","木曜日","名詞","mogyoil"],["L1-235",1,"목욕탕","風呂・銭湯","名詞","mogyoktang"],["L1-236",1,"몸","体・身体","名詞","mom"],["L1-237",1,"못","〜できない","副詞","mot"],["L1-238",1,"못하다","出来ない","動詞・形容詞","motada"],["L1-239",1,"몽골","モンゴル・蒙古","名詞","monggol"],["L1-240",1,"무겁다","重い","形容詞","mugeopda"],["L1-241",1,"무슨","何・なんの・どの","冠形詞","museun"],["L1-242",1,"무엇","何","代名詞","mueot"],["L1-243",1,"문","戸・門・扉","名詞","mun"],["L1-244",1,"문화","文化","名詞","munhwa"],["L1-245",1,"묻다","問う・聞く・訊く","動詞","mutda"],["L1-246",1,"물","水・飲み水","名詞","mul"],["L1-247",1,"물건","物・物体・物品","名詞","mulgeon"],["L1-248",1,"뭐","何","代名詞","mwo"],["L1-249",1,"미국","米国・アメリカ","名詞","miguk"],["L1-250",1,"미안","済まないこと・申し訳ないこと","名詞","mian"],["L1-251",1,"미용실","美容院・美容室・ヘア","名詞","miyongsil"],["L1-252",1,"밑","下・許・下部","名詞","mit"],["L1-253",1,"바꾸다","変える・替える・換える","動詞","bakkuda"],["L1-254",1,"바나나","バナナ","名詞","banana"],["L1-255",1,"바다","海・海洋","名詞","bada"],["L1-256",1,"바람","風","名詞","baram"],["L1-257",1,"바로","真っ直ぐに・一直線に","副詞","baro"],["L1-258",1,"바쁘다","忙しい","形容詞","bappeuda"],["L1-259",1,"바지","ズボン・パンツ","名詞","baji"],["L1-260",1,"박물관","博物館","名詞","bangmulgwan"],["L1-261",1,"밖","外・外側・外部","名詞","bak"],["L1-262",1,"반","半・半分","名詞","ban"],["L1-263",1,"반","班","名詞","ban"],["L1-264",1,"반갑다","懐かしい・嬉しい","形容詞","bangapda"],["L1-265",1,"받다","受ける・受け取る・貰う","動詞","batda"],["L1-266",1,"발","足","名詞","bal"],["L1-267",1,"밤","夜","名詞","bam"],["L1-268",1,"밥","飯","名詞","bap"],["L1-269",1,"방","部屋","名詞","bang"],["L1-270",1,"방학","休み","名詞","banghak"],["L1-271",1,"배","腹・腹部","名詞","bae"],["L1-272",1,"배","船","名詞","bae"],["L1-273",1,"배","梨","名詞","bae"],["L1-274",1,"배우","俳優・役者","名詞","baeu"],["L1-275",1,"배우다","学ぶ・習う","動詞","baeuda"],["L1-276",1,"백","百","数詞・冠形詞","baek"],["L1-277",1,"백만","百万","数詞・冠形詞","baengman"],["L1-278",1,"백화점","百貨店・デパート","名詞","baekhwajeom"],["L1-279",1,"버스","バス","名詞","beoseu"],["L1-280",1,"번","番","依存名詞","beon"],["L1-281",1,"번호","番号","名詞","beonho"],["L1-282",1,"베트남","ベトナム","名詞","beteunam"],["L1-283",1,"별로","別に・さほど・特別に","副詞","byeollo"],["L1-284",1,"병","病気・疾病","名詞","byeong"],["L1-285",1,"병","瓶・ボトル・とくり","名詞","byeong"],["L1-286",1,"병원","病院","名詞","byeongwon"],["L1-287",1,"보내다","送る・仕送る・送り出す","動詞","bonaeda"],["L1-288",1,"보다","見る・眺める","動詞","boda"],["L1-289",1,"보다","より","副詞","boda"],["L1-290",1,"보통","普通・大体","副詞・名詞","botong"],["L1-291",1,"볼펜","ボールペン","名詞","bolpen"],["L1-292",1,"봄","春","名詞","bom"],["L1-293",1,"부르다","呼ぶ・声を掛ける","動詞","bureuda"],["L1-294",1,"부모님","ご両親","名詞","bumonim"],["L1-295",1,"부산","釜山","名詞","busan"],["L1-296",1,"부엌","台所・キッチン・厨房","名詞","bueok"],["L1-297",1,"부탁","頼み・お願い・依頼","名詞","butak"],["L1-298",1,"분","方","依存名詞","bun"],["L1-299",1,"분","分","依存名詞","bun"],["L1-300",1,"불","火","名詞","bul"],["L1-301",1,"불고기","プルゴギ","名詞","bulgogi"],["L1-302",1,"불다","吹く・起こる","動詞","bulda"],["L1-303",1,"비","雨","名詞","bi"],["L1-304",1,"비빔밥","ビビンバ","名詞","bibimbap"],["L1-305",1,"비싸다","高い・高価だ","形容詞","bissada"],["L1-306",1,"비행기","飛行機","名詞","bihaenggi"],["L1-307",1,"빌리다","借りる","動詞","billida"],["L1-308",1,"빠르다","速い","形容詞","ppareuda"],["L1-309",1,"빨리","早く","副詞","ppalli"],["L1-310",1,"빵","パン","名詞","ppang"],["L1-311",1,"사","四","数詞・冠形詞","sa"],["L1-312",1,"사과","林檎・アップル","名詞","sagwa"],["L1-313",1,"사귀다","付き合う・交際する","動詞","sagwida"],["L1-314",1,"사다","買う・購入する","動詞","sada"],["L1-315",1,"사람","人・人間・人類","名詞","saram"],["L1-316",1,"사랑","愛・恋・愛情","名詞","sarang"],["L1-317",1,"사무실","事務室","名詞","samusil"],["L1-318",1,"사십","四十","数詞・冠形詞","sasip"],["L1-319",1,"사용","使用","名詞","sayong"],["L1-320",1,"사월","四月","名詞","sawol"],["L1-321",1,"사이","間・間隔・合間","名詞","sai"],["L1-322",1,"사이다","サイダー","名詞","saida"],["L1-323",1,"사전","辞典・辞書・字引","名詞","sajeon"],["L1-324",1,"사진","写真","名詞","sajin"],["L1-325",1,"산","山","名詞","san"],["L1-326",1,"산책","散策・散歩","名詞","sanchaek"],["L1-327",1,"살","歳・才","依存名詞","sal"],["L1-328",1,"살다","生きる・生存する","動詞","salda"],["L1-329",1,"삼","三","数詞・冠形詞","sam"],["L1-330",1,"삼계탕","サムゲタン","名詞","samgyetang"],["L1-331",1,"삼십","三十","数詞・冠形詞","samsip"],["L1-332",1,"삼월","三月","名詞","samwol"],["L1-333",1,"생각","考え・思考","名詞","saenggak"],["L1-334",1,"생신","お誕生日","名詞","saengsin"],["L1-335",1,"생일","誕生日・生日","名詞","saengil"],["L1-336",1,"생활","生活・暮し","名詞","saenghwal"],["L1-337",1,"샤워","シャワー","名詞","syawo"],["L1-338",1,"서른","三十","数詞・冠形詞","seoreun"],["L1-339",1,"서울","首都","名詞","seoul"],["L1-340",1,"서점","書店・本屋","名詞","seojeom"],["L1-341",1,"선물","贈り物・お礼・お祝い","名詞","seonmul"],["L1-342",1,"선생님","先生","名詞","seonsaengnim"],["L1-343",1,"설명","説明","名詞","seolmyeong"],["L1-344",1,"세","三","冠形詞","se"],["L1-345",1,"세수","洗面・洗顔・手洗い","名詞","sesu"],["L1-346",1,"셋","三","数詞","set"],["L1-347",1,"소개","紹介","名詞","sogae"],["L1-348",1,"소금","塩・食塩","名詞","sogeum"],["L1-349",1,"손","手","名詞","son"],["L1-350",1,"손님","客・来客","名詞","sonnim"],["L1-351",1,"쇼핑","ショッピング・買い物","名詞","syoping"],["L1-352",1,"수박","西瓜","名詞","subak"],["L1-353",1,"수업","授業","名詞","sueop"],["L1-354",1,"수영","水泳","名詞","suyeong"],["L1-355",1,"수영장","水泳場","名詞","suyeongjang"],["L1-356",1,"수요일","水曜日","名詞","suyoil"],["L1-357",1,"수첩","手帳","名詞","sucheop"],["L1-358",1,"숙제","宿題","名詞","sukje"],["L1-359",1,"술","酒","名詞","sul"],["L1-360",1,"쉬다","休む・寛ぐ・休息する","動詞","swida"],["L1-361",1,"쉽다","簡単だ・容易だ・容易い","形容詞","swipda"],["L1-362",1,"슈퍼마켓","スーパーマーケット","名詞","syupeomaket"],["L1-363",1,"스물","二十","数詞","seumul"],["L1-364",1,"스키","スキー","名詞","seuki"],["L1-365",1,"슬프다","悲しい・哀しい","形容詞","seulpeuda"],["L1-366",1,"시","時","名詞・依存名詞","si"],["L1-367",1,"시간","時間","名詞・依存名詞","sigan"],["L1-368",1,"시다","酸っぱい・酸い","形容詞","sida"],["L1-369",1,"시원하다","涼しい","形容詞","siwonhada"],["L1-370",1,"시월","十月","名詞","siwol"],["L1-371",1,"시작","始まり・始め・開始","名詞","sijak"],["L1-372",1,"시장","市場・マーケット","名詞","sijang"],["L1-373",1,"시청","市役所","名詞","sicheong"],["L1-374",1,"시키다","させる","動詞","sikida"],["L1-375",1,"시험","試験・考試・考査","名詞","siheom"],["L1-376",1,"식당","食堂・ダイニングルーム","名詞","sikdang"],["L1-377",1,"식사","食事","名詞","siksa"],["L1-378",1,"신다","履く","動詞","sinda"],["L1-379",1,"신문","新聞","名詞","sinmun"],["L1-380",1,"신발","履き物","名詞","sinbal"],["L1-381",1,"실례","失礼","名詞","sillye"],["L1-382",1,"싫다","嫌だ・嫌いだ","形容詞","silta"],["L1-383",1,"싫어하다","嫌がる・嫌う","動詞","sireohada"],["L1-384",1,"십","十","数詞・冠形詞","sip"],["L1-385",1,"십만","十万","数詞・冠形詞","simman"],["L1-386",1,"십이월","十二月","名詞","sibiwol"],["L1-387",1,"십일월","十一月","名詞","sibirwol"],["L1-388",1,"싱겁다","薄い","形容詞","singgeopda"],["L1-389",1,"싸다","安い","形容詞","ssada"],["L1-390",1,"쓰다","書く","動詞","sseuda"],["L1-391",1,"쓰다","使う・用いる・使用する","動詞","sseuda"],["L1-392",1,"쓰다","苦い","形容詞","sseuda"],["L1-393",1,"씨","氏・さん","依存名詞","ssi"],["L1-394",1,"씻다","洗う・洗い落とす・流す","動詞","ssitda"],["L1-395",1,"아","あ・あら・や","感嘆詞","a"],["L1-396",1,"아기","赤ん坊・赤子","名詞","agi"],["L1-397",1,"아내","妻・家内・女房","名詞","anae"],["L1-398",1,"아니다","ではない","形容詞","anida"],["L1-399",1,"아니요","いいえ","感嘆詞","aniyo"],["L1-400",1,"아래","下","名詞","arae"],["L1-401",1,"아르바이트","アルバイト・バイト・内職","名詞","areubaiteu"],["L1-402",1,"아름답다","美しい・麗しい","形容詞","areumdapda"],["L1-403",1,"아버지","父・父親・御父さん","名詞","abeoji"],["L1-404",1,"아이","子・子供","名詞","ai"],["L1-405",1,"아이스크림","アイスクリーム","名詞","aiseukeurim"],["L1-406",1,"아저씨","叔父・伯父・叔父さん","名詞","ajeossi"],["L1-407",1,"아주","非常に・とても・大変","副詞","aju"],["L1-408",1,"아주머니","叔母・伯母・叔母さん","名詞","ajumeoni"],["L1-409",1,"아직","未だ","副詞","ajik"],["L1-410",1,"아침","朝","名詞","achim"],["L1-411",1,"아파트","マンション・アパート","名詞","apateu"],["L1-412",1,"아프다","痛い・病気になる・痛む","形容詞","apeuda"],["L1-413",1,"아홉","九","数詞・冠形詞","ahop"],["L1-414",1,"아흔","九十","数詞・冠形詞","aheun"],["L1-415",1,"안","中・内部・内","名詞","an"],["L1-416",1,"안","〜ない","副詞","an"],["L1-417",1,"안경","眼鏡","名詞","angyeong"],["L1-418",1,"안내","案内・お知らせ","名詞","annae"],["L1-419",1,"안녕","元気・元気で・さよなら","感嘆詞","annyeong"],["L1-420",1,"안녕히","安寧に","副詞","annyeonghi"],["L1-421",1,"앉다","座る・掛ける・着く","動詞","anda"],["L1-422",1,"알다","知る・分かる・理解する","動詞","alda"],["L1-423",1,"알리다","知らせる","動詞","allida"],["L1-424",1,"앞","前・前面","名詞","ap"],["L1-425",1,"야구","野球・ベースボール","名詞","yagu"],["L1-426",1,"약","約・およそ","冠形詞","yak"],["L1-427",1,"약","薬","名詞","yak"],["L1-428",1,"약국","薬局・薬屋","名詞","yakguk"],["L1-429",1,"약속","約束","名詞","yaksok"],["L1-430",1,"어느","どの・どんな","冠形詞","eoneu"],["L1-431",1,"어디","どこ","代名詞","eodi"],["L1-432",1,"어떤","どんな・どのような・どういう","冠形詞","eotteon"],["L1-433",1,"어떻다","どうだ","形容詞","eotteota"],["L1-434",1,"어렵다","難しい","形容詞","eoryeopda"],["L1-435",1,"어머니","母・母親・実母","名詞","eomeoni"],["L1-436",1,"어서","早く・さあ","副詞","eoseo"],["L1-437",1,"어제","昨日","副詞・名詞","eoje"],["L1-438",1,"억","億","数詞・冠形詞","eok"],["L1-439",1,"언니","お姉さん・姉","名詞","eonni"],["L1-440",1,"언제","いつ","代名詞・副詞","eonje"],["L1-441",1,"얼굴","顔・面・顔面","名詞","eolgul"],["L1-442",1,"얼마","幾ら","名詞","eolma"],["L1-443",1,"얼마나","どんなに","副詞","eolmana"],["L1-444",1,"없다","無い・いない","形容詞","eopda"],["L1-445",1,"에어컨","クーラー","名詞","eeokeon"],["L1-446",1,"여권","旅券・パスポート","名詞","yeogwon"],["L1-447",1,"여기","ここ","代名詞","yeogi"],["L1-448",1,"여덟","八つ・八","数詞・冠形詞","yeodeol"],["L1-449",1,"여동생","妹","名詞","yeodongsaeng"],["L1-450",1,"여든","八十","数詞・冠形詞","yeodeun"],["L1-451",1,"여러","幾つかの・複数の・多くの","冠形詞","yeoreo"],["L1-452",1,"여러분","皆さん・皆様","代名詞","yeoreobun"],["L1-453",1,"여름","夏","名詞","yeoreum"],["L1-454",1,"여보세요","もしもし","感嘆詞","yeoboseyo"],["L1-455",1,"여섯","六つ・六","数詞・冠形詞","yeoseot"],["L1-456",1,"여자","女・女子・女性","名詞","yeoja"],["L1-457",1,"여행","旅行・旅","名詞","yeohaeng"],["L1-458",1,"여행사","旅行代理店・旅行会社","名詞","yeohaengsa"],["L1-459",1,"역","駅","名詞","yeok"],["L1-460",1,"연극","演劇・芝居","名詞","yeongeuk"],["L1-461",1,"연습","演習・練習","名詞","yeonseup"],["L1-462",1,"연필","鉛筆","名詞","yeonpil"],["L1-463",1,"열","十","数詞・冠形詞","yeol"],["L1-464",1,"열다","開ける・開く","動詞","yeolda"],["L1-465",1,"열쇠","鍵・キー","名詞","yeolsoe"],["L1-466",1,"열심히","一生懸命に・熱心に","副詞","yeolsimhi"],["L1-467",1,"영","零","名詞","yeong"],["L1-468",1,"영국","イギリス・英国","名詞","yeongguk"],["L1-469",1,"영어","英語","名詞","yeongeo"],["L1-470",1,"영화","映画","名詞","yeonghwa"],["L1-471",1,"영화관","映画館・映画劇場","名詞","yeonghwagwan"],["L1-472",1,"영화배우","映画俳優","名詞","yeonghwabaeu"],["L1-473",1,"옆","横・側・脇","名詞","yeop"],["L1-474",1,"예","はい","感嘆詞","ye"],["L1-475",1,"예쁘다","綺麗だ・奇麗だ・可愛い","形容詞","yeppeuda"],["L1-476",1,"오","五","数詞・冠形詞","o"],["L1-477",1,"오늘","今日・本日","副詞・名詞","oneul"],["L1-478",1,"오다","来る・近づく・やってくる","動詞","oda"],["L1-479",1,"오렌지","オレンジ","名詞","orenji"],["L1-480",1,"오른쪽","右・右側","名詞","oreunjjok"],["L1-481",1,"오빠","お兄さん・兄","名詞","oppa"],["L1-482",1,"오십","五十","数詞・冠形詞","osip"],["L1-483",1,"오월","五月","名詞","owol"],["L1-484",1,"오전","午前","名詞","ojeon"],["L1-485",1,"오후","午後","名詞","ohu"],["L1-486",1,"올라가다","上がる・上る・登る","動詞","ollagada"],["L1-487",1,"올해","今年・この年・本年","名詞","olhae"],["L1-488",1,"옷","服・衣・衣服","名詞","ot"],["L1-489",1,"와","わ・わあ","感嘆詞","wa"],["L1-490",1,"왜","何故・どうして・何で","副詞","wae"],["L1-491",1,"외국","外国","名詞","oeguk"],["L1-492",1,"외국어","外国語","名詞","oegugeo"],["L1-493",1,"외국인","外国人・異国人・外人","名詞","oegugin"],["L1-494",1,"왼쪽","左側","名詞","oenjjok"],["L1-495",1,"요리","料理","名詞","yori"],["L1-496",1,"요일","曜日","名詞","yoil"],["L1-497",1,"요즘","最近・近頃・この頃","名詞","yojeum"],["L1-498",1,"우리","私達","代名詞","uri"],["L1-499",1,"우산","傘","名詞","usan"],["L1-500",1,"우유","牛乳・ミルク","名詞","uyu"],["L1-501",1,"우체국","郵便局","名詞","ucheguk"],["L1-502",1,"우표","郵便切手・切手","名詞","upyo"],["L1-503",1,"운동","運動","名詞","undong"],["L1-504",1,"운동장","運動場・グラウンド","名詞","undongjang"],["L1-505",1,"운동화","運動靴","名詞","undonghwa"],["L1-506",1,"운전","運転","名詞","unjeon"],["L1-507",1,"울다","泣く","動詞","ulda"],["L1-508",1,"웃다","笑う","動詞","utda"],["L1-509",1,"원","ウォン","依存名詞","won"],["L1-510",1,"월","月","依存名詞・名詞","wol"],["L1-511",1,"월요일","月曜日","名詞","woryoil"],["L1-512",1,"위","上","名詞","wi"],["L1-513",1,"유명","有名","名詞","yumyeong"],["L1-514",1,"유월","六月","名詞","yuwol"],["L1-515",1,"육","六","数詞・冠形詞","yuk"],["L1-516",1,"육십","六十","数詞・冠形詞","yuksip"],["L1-517",1,"은행","銀行","名詞","eunhaeng"],["L1-518",1,"음","うん・ん","感嘆詞","eum"],["L1-519",1,"음료수","飲み水・飲料水","名詞","eumnyosu"],["L1-520",1,"음식","飲食・食事・料理","名詞","eumsik"],["L1-521",1,"음악","音楽","名詞","eumak"],["L1-522",1,"의사","医師・医者","名詞","uisa"],["L1-523",1,"의자","椅子・腰掛","名詞","uija"],["L1-524",1,"이","これ・この","冠形詞・代名詞","i"],["L1-525",1,"이","二","数詞・冠形詞","i"],["L1-526",1,"이것","これ","代名詞","igeot"],["L1-527",1,"이따가","後で・後程","副詞","ittaga"],["L1-528",1,"이름","名・名前・名称","名詞","ireum"],["L1-529",1,"이번","今度・今回・この度","名詞","ibeon"],["L1-530",1,"이십","二十","数詞・冠形詞","isip"],["L1-531",1,"이야기","話","名詞","iyagi"],["L1-532",1,"이월","二月","名詞","iwol"],["L1-533",1,"이유","理由","名詞","iyu"],["L1-534",1,"이쪽","此方","代名詞","ijjok"],["L1-535",1,"인도네시아","インドネシア","名詞","indonesia"],["L1-536",1,"인분","人前","依存名詞","inbun"],["L1-537",1,"인사","挨拶・会釈","名詞","insa"],["L1-538",1,"인천","仁川","名詞","incheon"],["L1-539",1,"인터넷","インターネット","名詞","inteonet"],["L1-540",1,"일","仕事","名詞","il"],["L1-541",1,"일","一","数詞・冠形詞","il"],["L1-542",1,"일","日","依存名詞・名詞","il"],["L1-543",1,"일곱","七つ・七","数詞・冠形詞","ilgop"],["L1-544",1,"일본","日本","名詞","ilbon"],["L1-545",1,"일어나다","起きる・起き上がる・起き上る","動詞","ireonada"],["L1-546",1,"일요일","日曜日","名詞","iryoil"],["L1-547",1,"일월","一月","名詞","irwol"],["L1-548",1,"일주일","一週・一週間","名詞","iljuil"],["L1-549",1,"일찍","早めに・早く","副詞","iljjik"],["L1-550",1,"일흔","七十","数詞・冠形詞","ilheun"],["L1-551",1,"읽다","読む","動詞","ikda"],["L1-552",1,"입","口","名詞","ip"],["L1-553",1,"입다","着る・著る・穿く","動詞","ipda"],["L1-554",1,"있다","居る","動詞・形容詞","itda"],["L1-555",1,"자다","眠る・寝る","動詞","jada"],["L1-556",1,"자동차","自動車・車・カー","名詞","jadongcha"],["L1-557",1,"자전거","自転車","名詞","jajeongeo"],["L1-558",1,"자주","良く・能く・善く","副詞","jaju"],["L1-559",1,"작년","去年・昨年","名詞","jangnyeon"],["L1-560",1,"작다","小さい","形容詞","jakda"],["L1-561",1,"잔","コップ・湯呑み","名詞","jan"],["L1-562",1,"잘","よく","副詞","jal"],["L1-563",1,"잘못","誤り・謬り・過ち","副詞・名詞","jalmot"],["L1-564",1,"잘하다","正しい","動詞","jalhada"],["L1-565",1,"잠","眠り・睡眠","名詞","jam"],["L1-566",1,"잠깐","一寸・鳥渡・少し","副詞・名詞","jamkkan"],["L1-567",1,"잠시","暫時・暫く・姑く","副詞・名詞","jamsi"],["L1-568",1,"잡수시다","召し上がる","動詞","japsusida"],["L1-569",1,"잡채","チャプチェ","名詞","japchae"],["L1-570",1,"장소","場所","名詞","jangso"],["L1-571",1,"재미없다","面白くない・詰まらない","形容詞","jaemieopda"],["L1-572",1,"재미있다","面白い・面白おかしい・可笑しい","形容詞","jaemiitda"],["L1-573",1,"저","私","代名詞","jeo"],["L1-574",1,"저","あの","冠形詞・代名詞","jeo"],["L1-575",1,"저","あのう","感嘆詞","jeo"],["L1-576",1,"저것","彼","代名詞","jeogeot"],["L1-577",1,"저기","彼処・彼所・彼方","代名詞","jeogi"],["L1-578",1,"저녁","夕方・日暮れ・夕暮れ","名詞","jeonyeok"],["L1-579",1,"저쪽","彼方","代名詞","jeojjok"],["L1-580",1,"적다","少ない","形容詞","jeokda"],["L1-581",1,"전","前・以前","名詞・冠形詞","jeon"],["L1-582",1,"전공","専攻","名詞","jeongong"],["L1-583",1,"전화","電話","名詞","jeonhwa"],["L1-584",1,"전화번호","電話番号","名詞","jeonhwabeonho"],["L1-585",1,"점심","昼・昼食・昼飯","名詞","jeomsim"],["L1-586",1,"정류장","停留場・停留所・乗り場","名詞","jeongnyujang"],["L1-587",1,"정말","本当・実に・真に","副詞・名詞","jeongmal"],["L1-588",1,"제","私","代名詞","je"],["L1-589",1,"제일","一番・最も","副詞・名詞","jeil"],["L1-590",1,"제주도","済州島","名詞","jejudo"],["L1-591",1,"조금","少し・僅か・纔か","副詞・名詞","jogeum"],["L1-592",1,"조용하다","静かだ・閑かだ・物静かだ","形容詞","joyonghada"],["L1-593",1,"졸업","卒業","名詞","joreop"],["L1-594",1,"좀","少し・僅か・纔か","副詞","jom"],["L1-595",1,"종업원","従業員","名詞","jongeobwon"],["L1-596",1,"좋다","良い・善い・旨い","形容詞","jota"],["L1-597",1,"좋아하다","好む・好きだ","動詞","joahada"],["L1-598",1,"죄송하다","申し訳ない・申訳ない","形容詞","joesonghada"],["L1-599",1,"주","週","依存名詞・名詞","ju"],["L1-600",1,"주다","与える・遣る・呉れる","動詞","juda"],["L1-601",1,"주로","主に","副詞","juro"],["L1-602",1,"주말","週末","名詞","jumal"],["L1-603",1,"주무시다","御寝る・お休みになる","動詞","jumusida"],["L1-604",1,"주부","主婦","名詞","jubu"],["L1-605",1,"주소","住所・住処・アドレス","名詞","juso"],["L1-606",1,"주스","ジュース","名詞","juseu"],["L1-607",1,"주인","主人・主・持ち主","名詞","juin"],["L1-608",1,"주일","週・週日","依存名詞・名詞","juil"],["L1-609",1,"준비","準備・用意","名詞","junbi"],["L1-610",1,"중","中","依存名詞","jung"],["L1-611",1,"중국","中国","名詞","jungguk"],["L1-612",1,"지갑","財布・金入れ・札入れ","名詞","jigap"],["L1-613",1,"지금","今・ただ今","副詞・名詞","jigeum"],["L1-614",1,"지나다","過ぎる・経つ・経る","動詞","jinada"],["L1-615",1,"지난달","先月・前月・去月","名詞","jinandal"],["L1-616",1,"지난주","先週","名詞","jinanju"],["L1-617",1,"지난해","去年・昨年","名詞","jinanhae"],["L1-618",1,"지내다","過ごす・暮らす・生活する","動詞","jinaeda"],["L1-619",1,"지우개","消しゴム","名詞","jiugae"],["L1-620",1,"지하철","地下鉄","名詞","jihacheol"],["L1-621",1,"지하철역","地下鉄の駅","名詞","jihacheoryeok"],["L1-622",1,"직업","職業・生業・職","名詞","jigeop"],["L1-623",1,"직원","職員","名詞","jigwon"],["L1-624",1,"질문","質問","名詞","jilmun"],["L1-625",1,"집","家・巣","名詞","jip"],["L1-626",1,"짜다","塩辛い・しょっぱい・辛い","形容詞","jjada"],["L1-627",1,"쪽","方・側・方面","依存名詞","jjok"],["L1-628",1,"찍다","付ける","動詞","jjikda"],["L1-629",1,"참","本当に・実に・とても","副詞","cham"],["L1-630",1,"참외","真桑瓜","名詞","chamoe"],["L1-631",1,"창문","窓","名詞","changmun"],["L1-632",1,"찾다","探す・探し求める・見付ける","動詞","chatda"],["L1-633",1,"찾아보다","訪ねる・訪れる・訪問する","動詞","chajaboda"],["L1-634",1,"책","本・書物・書籍","名詞","chaek"],["L1-635",1,"책상","机・文机・デスク","名詞","chaeksang"],["L1-636",1,"처음","一番初め・最初","名詞","cheoeum"],["L1-637",1,"천","千","数詞・冠形詞","cheon"],["L1-638",1,"천만","千万","数詞・冠形詞・名詞","cheonman"],["L1-639",1,"천천히","ゆっくり・のんびり・徐徐に","副詞","cheoncheonhi"],["L1-640",1,"청소","清掃・掃除","名詞","cheongso"],["L1-641",1,"초대","招待","名詞","chodae"],["L1-642",1,"초콜릿","チョコレート・チョコ","名詞","chokollit"],["L1-643",1,"추다","踊る・舞う","動詞","chuda"],["L1-644",1,"축구","サッカー","名詞","chukgu"],["L1-645",1,"축하","祝賀・祝い","名詞","chukha"],["L1-646",1,"출발","出発・出立・旅立ち","名詞","chulbal"],["L1-647",1,"춤","踊り・舞踊・舞踏","名詞","chum"],["L1-648",1,"춤추다","踊る・舞う","動詞","chumchuda"],["L1-649",1,"춥다","寒い","形容詞","chupda"],["L1-650",1,"취미","趣味","名詞","chwimi"],["L1-651",1,"층","層","名詞","cheung"],["L1-652",1,"치다","打つ・叩く・殴る","動詞","chida"],["L1-653",1,"치마","スカート","名詞","chima"],["L1-654",1,"친구","友・友達・友人","名詞","chingu"],["L1-655",1,"친절","親切・優しさ","名詞","chinjeol"],["L1-656",1,"친하다","親しい・親密だ・近い","形容詞","chinhada"],["L1-657",1,"칠","七","数詞・冠形詞","chil"],["L1-658",1,"칠십","七十","数詞・冠形詞","chilsip"],["L1-659",1,"칠월","七月","名詞","chirwol"],["L1-660",1,"칠판","黒板","名詞","chilpan"],["L1-661",1,"침대","寝台・ベッド","名詞","chimdae"],["L1-662",1,"카드","カード","名詞","kadeu"],["L1-663",1,"카메라","カメラ","名詞","kamera"],["L1-664",1,"캐나다","カナダ","名詞","kaenada"],["L1-665",1,"커피","コーヒー・コーヒー豆・コーヒー粉","名詞","keopi"],["L1-666",1,"커피숍","コーヒーショップ・コーヒー店・カフェ","名詞","keopisyop"],["L1-667",1,"컴퓨터","コンピューター","名詞","keompyuteo"],["L1-668",1,"컵","カップ・コップ","名詞","keop"],["L1-669",1,"케이크","ケーキ","名詞","keikeu"],["L1-670",1,"켜다","付ける・点ける","動詞","kyeoda"],["L1-671",1,"코","鼻","名詞","ko"],["L1-672",1,"콘서트","コンサート・演奏会・音楽会","名詞","konseoteu"],["L1-673",1,"콜라","コーラ","名詞","kolla"],["L1-674",1,"크다","大きい・高い","形容詞・動詞","keuda"],["L1-675",1,"키","背・背丈・身長","名詞","ki"],["L1-676",1,"타다","燃える・燃焼する","動詞","tada"],["L1-677",1,"타다","乗る","動詞","tada"],["L1-678",1,"탁구","卓球・ピンポン","名詞","takgu"],["L1-679",1,"태국","タイ","名詞","taeguk"],["L1-680",1,"태권도","跆拳道","名詞","taegwondo"],["L1-681",1,"택시","タクシー","名詞","taeksi"],["L1-682",1,"터미널","ターミナル","名詞","teomineol"],["L1-683",1,"테니스","テニス・庭球","名詞","teniseu"],["L1-684",1,"텔레비전","テレビジョン・テレビ","名詞","tellebijeon"],["L1-685",1,"토요일","土曜日・土曜","名詞","toyoil"],["L1-686",1,"퇴근","退勤","名詞","toegeun"],["L1-687",1,"특별하다","特別だ","形容詞","teukbyeolhada"],["L1-688",1,"특히","特に","副詞","teuki"],["L1-689",1,"티셔츠","ティーシャツ","名詞","tisyeocheu"],["L1-690",1,"파티","パーティー","名詞","pati"],["L1-691",1,"팔","腕","名詞","pal"],["L1-692",1,"팔","八","数詞・冠形詞","pal"],["L1-693",1,"팔다","売る","動詞","palda"],["L1-694",1,"팔십","八十","数詞・冠形詞","palsip"],["L1-695",1,"팔월","八月","名詞","parwol"],["L1-696",1,"편의점","コンビニエンスストア・コンビニ","名詞","pyeonuijeom"],["L1-697",1,"편지","手紙・書簡","名詞","pyeonji"],["L1-698",1,"포도","葡萄","名詞","podo"],["L1-699",1,"표","切符・券・チケット","名詞","pyo"],["L1-700",1,"프랑스","フランス","名詞","peurangseu"],["L1-701",1,"프로그램","プログラム","名詞","peurogeuraem"],["L1-702",1,"피곤","疲れ・疲労・草臥れ","名詞","pigon"],["L1-703",1,"피아노","ピアノ","名詞","piano"],["L1-704",1,"피우다","咲かせる・吸う","動詞","piuda"],["L1-705",1,"필요","必要","名詞","piryo"],["L1-706",1,"필통","筆筒・筆立て","名詞","piltong"],["L1-707",1,"하나","一つ・一・壱","数詞","hana"],["L1-708",1,"하다","為る・遣る・成す","動詞","hada"],["L1-709",1,"하루","一日","名詞","haru"],["L1-710",1,"하숙집","下宿・下宿屋","名詞","hasukjip"],["L1-711",1,"하지만","しかし・だけれども・だけれど","副詞","hajiman"],["L1-712",1,"학교","学校","名詞","hakgyo"],["L1-713",1,"학생","児童・生徒・学生","名詞","haksaeng"],["L1-714",1,"학생증","学生証","名詞","haksaengjeung"],["L1-715",1,"한","一","冠形詞","han"],["L1-716",1,"한가하다","暇だ","形容詞","hangahada"],["L1-717",1,"한국","韓国","名詞","hanguk"],["L1-718",1,"한복","韓服","名詞","hanbok"],["L1-719",1,"할머니","御祖母さん・祖母","名詞","halmeoni"],["L1-720",1,"할아버지","御祖父さん・祖父","名詞","harabeoji"],["L1-721",1,"함께","一緒に・共に","副詞","hamkke"],["L1-722",1,"형","兄・兄貴","名詞","hyeong"],["L1-723",1,"호","号","依存名詞","ho"],["L1-724",1,"호텔","ホテル","名詞","hotel"],["L1-725",1,"혼자","独り","名詞・副詞","honja"],["L1-726",1,"화요일","火曜日","名詞","hwayoil"],["L1-727",1,"화장실","化粧室・お手洗い・トイレ","名詞","hwajangsil"],["L1-728",1,"회사","会社","名詞","hoesa"],["L1-729",1,"회사원","会社員","名詞","hoesawon"],["L1-730",1,"회의","会議","名詞","hoeui"],["L1-731",1,"후","後","名詞","hu"],["L1-732",1,"휴가","休暇","名詞","hyuga"],["L1-733",1,"흐리다","ぼんやりする","形容詞","heurida"],["L1-734",1,"힘들다","大変だ","形容詞","himdeulda"],["L2-735",2,"가까이","近く","副詞・名詞","gakkai"],["L2-736",2,"가끔","たまに","副詞","gakkeum"],["L2-737",2,"가늘다","細い","形容詞","ganeulda"],["L2-738",2,"가득","一杯・一杯に・ぎっしり","副詞","gadeuk"],["L2-739",2,"가리키다","指す・示す","動詞","garikida"],["L2-740",2,"가슴","胸・胸部","名詞","gaseum"],["L2-741",2,"가위","鋏","名詞","gawi"],["L2-742",2,"가져가다","持っていく・運ぶ","動詞","gajyeogada"],["L2-743",2,"가져오다","持ってくる・運ぶ","動詞","gajyeooda"],["L2-744",2,"각각","それぞれ・おのおの","副詞・名詞","gakgak"],["L2-745",2,"간단하다","簡単だ","形容詞","gandanhada"],["L2-746",2,"간단히","簡単に","副詞","gandanhi"],["L2-747",2,"간식","間食・間食い・お八つ","名詞","gansik"],["L2-748",2,"간장","カンジャン","名詞","ganjang"],["L2-749",2,"간호사","看護師・ナース","名詞","ganhosa"],["L2-750",2,"갈색","茶色・ブラウン・褐色","名詞","galsaek"],["L2-751",2,"갈아입다","着替える","動詞","garaipda"],["L2-752",2,"감기약","風邪薬・感冒薬","名詞","gamgiyak"],["L2-753",2,"감다","閉じる・瞑る","動詞","gamda"],["L2-754",2,"감다","洗う","動詞","gamda"],["L2-755",2,"감자","ジャガイモ・ポテト","名詞","gamja"],["L2-756",2,"갑자기","急に","副詞","gapjagi"],["L2-757",2,"강","河・川・大河","名詞","gang"],["L2-758",2,"강아지","子犬・犬ころ","名詞","gangaji"],["L2-759",2,"강하다","強い","形容詞","ganghada"],["L2-760",2,"갖다","持つ・携える","動詞","gatda"],["L2-761",2,"갚다","返す・返済する","動詞","gapda"],["L2-762",2,"개월","ヶ月","依存名詞","gaewol"],["L2-763",2,"거","物","依存名詞","geo"],["L2-764",2,"거리","街・町・通り","名詞","geori"],["L2-765",2,"거리","距離","名詞","geori"],["L2-766",2,"거울","鏡","名詞","geoul"],["L2-767",2,"거의","ほとんど","副詞・名詞","geoui"],["L2-768",2,"거절","拒絶・拒否・断わり","名詞","geojeol"],["L2-769",2,"거짓말","嘘・偽り","名詞","geojinmal"],["L2-770",2,"걱정","心配・懸念・憂慮","名詞","geokjeong"],["L2-771",2,"건너가다","渡る・渡っていく","動詞","geonneogada"],["L2-772",2,"건너다","渡る","動詞","geonneoda"],["L2-773",2,"걸어가다","歩いていく・歩んでいく","動詞","georeogada"],["L2-774",2,"걸어오다","歩いてくる・歩んでくる","動詞","georeooda"],["L2-775",2,"걸음","歩み・歩行","名詞","georeum"],["L2-776",2,"검사","検査","名詞","geomsa"],["L2-777",2,"검은색","黒色","名詞","geomeunsaek"],["L2-778",2,"검정","黒","名詞","geomjeong"],["L2-779",2,"겉","表・表面・外","名詞","geot"],["L2-780",2,"게으르다","不精だ・ものぐさだ","形容詞","geeureuda"],["L2-781",2,"결과","結果","名詞","gyeolgwa"],["L2-782",2,"결석","欠席","名詞","gyeolseok"],["L2-783",2,"결심","決心","名詞","gyeolsim"],["L2-784",2,"결정","決定","名詞","gyeoljeong"],["L2-785",2,"결혼","結婚","名詞","gyeolhon"],["L2-786",2,"결혼식","結婚式","名詞","gyeolhonsik"],["L2-787",2,"경기","競技","名詞","gyeonggi"],["L2-788",2,"경찰","警察","名詞","gyeongchal"],["L2-789",2,"경찰서","警察署","名詞","gyeongchalseo"],["L2-790",2,"경치","景色・風景・景観","名詞","gyeongchi"],["L2-791",2,"경험","経験・体験・見聞","名詞","gyeongheom"],["L2-792",2,"계단","階段","名詞","gyedan"],["L2-793",2,"계란","鶏卵・卵・鳥の子","名詞","gyeran"],["L2-794",2,"계산","計算・勘定","名詞","gyesan"],["L2-795",2,"고개","首","名詞","gogae"],["L2-796",2,"고등학교","高校・高等学校","名詞","godeunghakgyo"],["L2-797",2,"고등학생","高校生・高等学生","名詞","godeunghaksaeng"],["L2-798",2,"고모","叔母・伯母","名詞","gomo"],["L2-799",2,"고민","悩み","名詞","gomin"],["L2-800",2,"고속버스","高速バス","名詞","gosokbeoseu"],["L2-801",2,"고장","故障","名詞","gojang"],["L2-802",2,"고추장","コチュジャン","名詞","gochujang"],["L2-803",2,"고치다","直す","動詞","gochida"],["L2-804",2,"곧","直ちに・すぐ","副詞","got"],["L2-805",2,"공","ボール・球","名詞","gong"],["L2-806",2,"공무원","公務員","名詞","gongmuwon"],["L2-807",2,"공장","工場・プラント・製作所","名詞","gongjang"],["L2-808",2,"공짜","只・無料","名詞","gongjja"],["L2-809",2,"공휴일","公休日・公休","名詞","gonghyuil"],["L2-810",2,"과거","過去・昔","名詞","gwageo"],["L2-811",2,"과자","菓子","名詞","gwaja"],["L2-812",2,"관계","関係","名詞","gwangye"],["L2-813",2,"관광","観光","名詞","gwangwang"],["L2-814",2,"관광객","観光客","名詞","gwangwanggaek"],["L2-815",2,"관광지","観光地","名詞","gwangwangji"],["L2-816",2,"관심","関心・関心事・興味","名詞","gwansim"],["L2-817",2,"광고","広告","名詞","gwanggo"],["L2-818",2,"광주","光州","名詞","gwangju"],["L2-819",2,"교과서","教科書","名詞","gyogwaseo"],["L2-820",2,"교사","教師","名詞","gyosa"],["L2-821",2,"교수","教授","名詞","gyosu"],["L2-822",2,"교육","教育","名詞","gyoyuk"],["L2-823",2,"교통비","交通費・運賃・乗り賃","名詞","gyotongbi"],["L2-824",2,"교통사고","交通事故","名詞","gyotongsago"],["L2-825",2,"교환","交換","名詞","gyohwan"],["L2-826",2,"교회","教会","名詞","gyohoe"],["L2-827",2,"구름","雲","名詞","gureum"],["L2-828",2,"국","汁物・吸い物","名詞","guk"],["L2-829",2,"국내","国内","名詞","gungnae"],["L2-830",2,"국수","麺・麺類","名詞","guksu"],["L2-831",2,"국제","国際","名詞","gukje"],["L2-832",2,"군인","軍人・兵士","名詞","gunin"],["L2-833",2,"굵다","太い","形容詞","gukda"],["L2-834",2,"굽다","焼く","動詞","gupda"],["L2-835",2,"궁금하다","知りたい","形容詞","gunggeumhada"],["L2-836",2,"귀걸이","耳飾り・イヤリング・ピアス","名詞","gwigeori"],["L2-837",2,"귀여워하다","可愛がる","動詞","gwiyeowohada"],["L2-838",2,"귀엽다","可愛い","形容詞","gwiyeopda"],["L2-839",2,"귀찮다","面倒だ","形容詞","gwichanta"],["L2-840",2,"규칙","規則","名詞","gyuchik"],["L2-841",2,"그거","それ","代名詞","geugeo"],["L2-842",2,"그곳","そこ","代名詞","geugot"],["L2-843",2,"그날","その日","名詞","geunal"],["L2-844",2,"그냥","そのまま","副詞","geunyang"],["L2-845",2,"그대로","そのまま","副詞","geudaero"],["L2-846",2,"그동안","その間・合間","名詞","geudongan"],["L2-847",2,"그때","その時・その時期","名詞","geuttae"],["L2-848",2,"그러나","しかし","副詞","geureona"],["L2-849",2,"그러므로","だから","副詞","geureomeuro"],["L2-850",2,"그런","そんな・そのような・そうした","冠形詞","geureon"],["L2-851",2,"그립다","懐かしい","形容詞","geuripda"],["L2-852",2,"그만","ここまで","副詞","geuman"],["L2-853",2,"그만두다","止める・辞める","動詞","geumanduda"],["L2-854",2,"그분","その方・あの方","代名詞","geubun"],["L2-855",2,"그치다","止む・止まる","動詞","geuchida"],["L2-856",2,"글쎄","さあ","感嘆詞","geulsse"],["L2-857",2,"글씨","字・文字・書","名詞","geulssi"],["L2-858",2,"글자","字・文字","名詞","geulja"],["L2-859",2,"금방","今さっき","副詞","geumbang"],["L2-860",2,"금지","禁止・禁制","名詞","geumji"],["L2-861",2,"급하다","急ぎだ","形容詞","geupada"],["L2-862",2,"기르다","育てる・飼う・養う","動詞","gireuda"],["L2-863",2,"기름","油・脂・膏","名詞","gireum"],["L2-864",2,"기뻐하다","喜ぶ","動詞","gippeohada"],["L2-865",2,"기쁨","喜び・うれしい気持ち","名詞","gippeum"],["L2-866",2,"기억","記憶・思い出・覚え","名詞","gieok"],["L2-867",2,"기억나다","思い出す","動詞","gieongnada"],["L2-868",2,"기온","気温・温度","名詞","gion"],["L2-869",2,"기자","記者","名詞","gija"],["L2-870",2,"기차역","汽車の駅・駅","名詞","gichayeok"],["L2-871",2,"기차표","汽車の切符・切符","名詞","gichapyo"],["L2-872",2,"기침","咳","名詞","gichim"],["L2-873",2,"기타","ギター","名詞","gita"],["L2-874",2,"기회","機会・チャンス","名詞","gihoe"],["L2-875",2,"긴장","緊張","名詞","ginjang"],["L2-876",2,"길이","長さ・丈","名詞","giri"],["L2-877",2,"김","海苔","名詞","gim"],["L2-878",2,"깊다","深い","形容詞","gipda"],["L2-879",2,"깊이","深く","副詞","gipi"],["L2-880",2,"까만색","黒・黒色","名詞","kkamansaek"],["L2-881",2,"까맣다","真っ黒い","形容詞","kkamata"],["L2-882",2,"깎다","剥く","動詞","kkakda"],["L2-883",2,"깜짝","びっくり","副詞","kkamjjak"],["L2-884",2,"깨끗이","きれいに","副詞","kkaekkeusi"],["L2-885",2,"깨다","覚める","動詞","kkaeda"],["L2-886",2,"꺼내다","出す・取り出す・持ち出す","動詞","kkeonaeda"],["L2-887",2,"껌","ガム・チューインガム","名詞","kkeom"],["L2-888",2,"꽃다발","花束","名詞","kkotdabal"],["L2-889",2,"꽃병","花瓶・花生け・花入れ","名詞","kkotbyeong"],["L2-890",2,"꽃집","花屋・フラワーショップ","名詞","kkotjip"],["L2-891",2,"꾸다","見る","動詞","kkuda"],["L2-892",2,"꿈","夢","名詞","kkum"],["L2-893",2,"끊다","切る・絶つ・断つ","動詞","kkeunta"],["L2-894",2,"끓다","沸く","動詞","kkeulta"],["L2-895",2,"끓이다","沸かす","動詞","kkeurida"],["L2-896",2,"끝","終わり・果て・最後","名詞","kkeut"],["L2-897",2,"끝내다","終える・済ます","動詞","kkeunnaeda"],["L2-898",2,"끼다","挟む・差し込む・填める","動詞","kkida"],["L2-899",2,"나누다","分ける・割る・分割する","動詞","nanuda"],["L2-900",2,"나머지","余り・余分・残り","名詞","nameoji"],["L2-901",2,"나이","年・歳・年齢","名詞","nai"],["L2-902",2,"나타나다","現れる","動詞","natanada"],["L2-903",2,"나흘","四日・四日間","名詞","naheul"],["L2-904",2,"낚시","釣り針","名詞","naksi"],["L2-905",2,"날다","飛ぶ","動詞","nalda"],["L2-906",2,"날씬하다","すらりとしている","形容詞","nalssinhada"],["L2-907",2,"남","人・他人","名詞","nam"],["L2-908",2,"남기다","残す・取り残す・余す","動詞","namgida"],["L2-909",2,"남녀","男女","名詞","namnyeo"],["L2-910",2,"남다","残る・余る","動詞","namda"],["L2-911",2,"남성","男性","名詞","namseong"],["L2-912",2,"남쪽","南・南側","名詞","namjjok"],["L2-913",2,"남학생","男子生徒・男子学生","名詞","namhaksaeng"],["L2-914",2,"낫다","治る","動詞","natda"],["L2-915",2,"낫다","勝る・ましだ","形容詞","natda"],["L2-916",2,"낮잠","昼寝・午睡","名詞","natjam"],["L2-917",2,"내과","内科","名詞","naegwa"],["L2-918",2,"내다","出す","動詞","naeda"],["L2-919",2,"내려가다","下りる・下る","動詞","naeryeogada"],["L2-920",2,"내려오다","下りる・下る","動詞","naeryeooda"],["L2-921",2,"내용","内容・中身","名詞","naeyong"],["L2-922",2,"냄비","鍋","名詞","naembi"],["L2-923",2,"냄새","匂い・臭い","名詞","naemsae"],["L2-924",2,"냉장고","冷蔵庫","名詞","naengjanggo"],["L2-925",2,"너희","お前たち・君たち・お前等","代名詞","neohui"],["L2-926",2,"넘다","越える・超える","動詞","neomda"],["L2-927",2,"넘어지다","転ぶ","動詞","neomeojida"],["L2-928",2,"네","お前・君","代名詞","ne"],["L2-929",2,"넥타이","ネクタイ","名詞","nektai"],["L2-930",2,"넷째","四つ目","数詞・冠形詞・名詞","netjjae"],["L2-931",2,"노란색","黄色・イエロー","名詞","noransaek"],["L2-932",2,"노랗다","黄色い","形容詞","norata"],["L2-933",2,"노력","努力・取組・尽力","名詞","noryeok"],["L2-934",2,"노인","お年寄り・老人・シルバー","名詞","noin"],["L2-935",2,"노트","ノート","名詞","noteu"],["L2-936",2,"녹색","緑色","名詞","noksaek"],["L2-937",2,"녹차","緑茶・グリーンティー","名詞","nokcha"],["L2-938",2,"놀라다","驚く・びっくりする","動詞","nollada"],["L2-939",2,"놀이","遊び","名詞","nori"],["L2-940",2,"농담","冗談・ジョーク・戯言","名詞","nongdam"],["L2-941",2,"높이","高さ","名詞","nopi"],["L2-942",2,"높이","高く","副詞","nopi"],["L2-943",2,"놓다","放す","動詞","nota"],["L2-944",2,"누르다","押す・押さえる・圧さえる","動詞","nureuda"],["L2-945",2,"눈물","涙","名詞","nunmul"],["L2-946",2,"눕다","横になる","動詞","nupda"],["L2-947",2,"느끼다","感ずる・覚える","動詞","neukkida"],["L2-948",2,"느낌","感じ・気持ち・思い","名詞","neukkim"],["L2-949",2,"느리다","遅い","形容詞","neurida"],["L2-950",2,"늘","いつも・常に","副詞","neul"],["L2-951",2,"늘다","増える・増す・伸びる","動詞","neulda"],["L2-952",2,"늙다","老いる・老ける","動詞","neukda"],["L2-953",2,"능력","能力・力量・力","名詞","neungnyeok"],["L2-954",2,"다리","橋・橋梁","名詞","dari"],["L2-955",2,"다섯째","五つ目","数詞・冠形詞・名詞","daseotjjae"],["L2-956",2,"다양","多様","名詞","dayang"],["L2-957",2,"다음날","次の日・またの日・翌日","名詞","daeumnal"],["L2-958",2,"다이어트","ダイエット","名詞","daieoteu"],["L2-959",2,"다치다","傷付く・怪我する・負傷する","動詞","dachida"],["L2-960",2,"다하다","尽きる","動詞","dahada"],["L2-961",2,"닦다","拭く・拭う・拭き取る","動詞","dakda"],["L2-962",2,"단순","単純","名詞","dansun"],["L2-963",2,"단추","ボタン","名詞","danchu"],["L2-964",2,"단풍","紅葉","名詞","danpung"],["L2-965",2,"달걀","卵・鶏卵","名詞","dalgyal"],["L2-966",2,"달력","カレンダー・暦・暦本","名詞","dallyeok"],["L2-967",2,"달리기","ランニング・競走","名詞","dalligi"],["L2-968",2,"달리다","走る・駆ける","動詞","dallida"],["L2-969",2,"닭","鶏","名詞","dak"],["L2-970",2,"닭고기","鶏肉","名詞","dakgogi"],["L2-971",2,"닮다","似る・似通う","動詞","damda"],["L2-972",2,"답","答え・返答・返事","名詞","dap"],["L2-973",2,"답답하다","息苦しい","形容詞","dapdapada"],["L2-974",2,"답장","返事・返信・返札","名詞","dapjang"],["L2-975",2,"대","台","依存名詞","dae"],["L2-976",2,"대구","大邱","名詞","daegu"],["L2-977",2,"대부분","大部分・ほとんど","名詞・副詞","daebubun"],["L2-978",2,"대전","大田","名詞","daejeon"],["L2-979",2,"대학원","大学院","名詞","daehagwon"],["L2-980",2,"대회","大会","名詞","daehoe"],["L2-981",2,"댁","お宅","代名詞・名詞","daek"],["L2-982",2,"더럽다","汚い・汚らしい","形容詞","deoreopda"],["L2-983",2,"더욱","もっと・なお・一層","副詞","deouk"],["L2-984",2,"덕분","御陰・御蔭","名詞","deokbun"],["L2-985",2,"던지다","投げる","動詞","deonjida"],["L2-986",2,"데려가다","連れて行く","動詞","deryeogada"],["L2-987",2,"데려오다","連れて来る","動詞","deryeooda"],["L2-988",2,"데이트","デート","名詞","deiteu"],["L2-989",2,"도","度","依存名詞","do"],["L2-990",2,"도로","道路","名詞","doro"],["L2-991",2,"도시","都市","名詞","dosi"],["L2-992",2,"도움","助け・助力","名詞","doum"],["L2-993",2,"독서","読書","名詞","dokseo"],["L2-994",2,"돈가스","豚カツ","名詞","dongaseu"],["L2-995",2,"돌","石","名詞","dol"],["L2-996",2,"돌다","回る・回転する","動詞","dolda"],["L2-997",2,"돌려주다","返す・返却する・返済する","動詞","dollyeojuda"],["L2-998",2,"돌리다","回す・回転させる","動詞","dollida"],["L2-999",2,"동네","村","名詞","dongne"],["L2-1000",2,"동물","動物","名詞","dongmul"],["L2-1001",2,"동물원","動物園","名詞","dongmurwon"],["L2-1002",2,"동시","同時","名詞","dongsi"],["L2-1003",2,"동전","銅銭","名詞","dongjeon"],["L2-1004",2,"동쪽","東","名詞","dongjjok"],["L2-1005",2,"돼지","豚","名詞","dwaeji"],["L2-1006",2,"돼지고기","豚肉","名詞","dwaejigogi"],["L2-1007",2,"되다","られる・される","接辞","doeda"],["L2-1008",2,"된장","テンジャン","名詞","doenjang"],["L2-1009",2,"두껍다","厚い","形容詞","dukkeopda"],["L2-1010",2,"두다","置く","動詞","duda"],["L2-1011",2,"두부","豆腐","名詞","dubu"],["L2-1012",2,"두세","二三・二つ三つ","冠形詞","duse"],["L2-1013",2,"두통","頭痛","名詞","dutong"],["L2-1014",2,"둘째","二つ目・二人目","数詞・冠形詞・名詞","duljjae"],["L2-1015",2,"뒤쪽","後ろ・後方","名詞","dwijjok"],["L2-1016",2,"드디어","とうとう・ついに・結局","副詞","deudieo"],["L2-1017",2,"들르다","寄る・立ち寄る","動詞","deulleuda"],["L2-1018",2,"들리다","聞こえる","動詞","deullida"],["L2-1019",2,"등","背・背中","名詞","deung"],["L2-1020",2,"디자인","デザイン","名詞","dijain"],["L2-1021",2,"따로","別に・別途に","副詞","ttaro"],["L2-1022",2,"땀","汗","名詞","ttam"],["L2-1023",2,"땅","地・土地・地面","名詞","ttang"],["L2-1024",2,"떠나다","去る・行く","動詞","tteonada"],["L2-1025",2,"떠들다","騒ぐ","動詞","tteodeulda"],["L2-1026",2,"떡","トク・餅","名詞","tteok"],["L2-1027",2,"떡국","トックク・雑煮","名詞","tteokguk"],["L2-1028",2,"떨어지다","落ちる","動詞","tteoreojida"],["L2-1029",2,"또는","それとも・または・あるいは","副詞","ttoneun"],["L2-1030",2,"똑같다","同じだ・等しい","形容詞","ttokgatda"],["L2-1031",2,"똑같이","同じに・等しく","副詞","ttokgachi"],["L2-1032",2,"똑똑하다","はっきりする・明瞭だ","形容詞","ttokttokada"],["L2-1033",2,"똑바로","真っ直ぐに・一直線に","副詞","ttokbaro"],["L2-1034",2,"뚱뚱하다","でぶでぶだ・太っている","形容詞","ttungttunghada"],["L2-1035",2,"뛰다","走る・駆ける","動詞","ttwida"],["L2-1036",2,"뛰어가다","走って行く・駆ける・駆け寄る","動詞","ttwieogada"],["L2-1037",2,"뜨겁다","熱い","形容詞","tteugeopda"],["L2-1038",2,"뜨다","開ける","動詞","tteuda"],["L2-1039",2,"뜻","意思・考え・意見","名詞","tteut"],["L2-1040",2,"라디오","ラジオ","名詞","radio"],["L2-1041",2,"레스토랑","レストラン","名詞","reseutorang"],["L2-1042",2,"마당","庭","名詞","madang"],["L2-1043",2,"마르다","乾く","動詞","mareuda"],["L2-1044",2,"마을","村","名詞","maeul"],["L2-1045",2,"마중","出迎え","名詞","majung"],["L2-1046",2,"마지막","最後","名詞","majimak"],["L2-1047",2,"마치다","終える・済ます","動詞","machida"],["L2-1048",2,"마트","マート","名詞","mateu"],["L2-1049",2,"막걸리","マッコリ","名詞","makgeolli"],["L2-1050",2,"막히다","塞がる・遮られる・詰まる","動詞","makida"],["L2-1051",2,"만두","餃子・包子","名詞","mandu"],["L2-1052",2,"만약","万一","名詞","manyak"],["L2-1053",2,"만일","万一","名詞","manil"],["L2-1054",2,"만지다","触る・弄る","動詞","manjida"],["L2-1055",2,"만화","漫画","名詞","manhwa"],["L2-1056",2,"말","馬","名詞","mal"],["L2-1057",2,"말","末","依存名詞","mal"],["L2-1058",2,"맞추다","合わせる・組み合わせる","動詞","matchuda"],["L2-1059",2,"매년","毎年","副詞・名詞","maenyeon"],["L2-1060",2,"매다","結ぶ","動詞","maeda"],["L2-1061",2,"매달","毎月","副詞・名詞","maedal"],["L2-1062",2,"매우","とても・大変・随分","副詞","maeu"],["L2-1063",2,"매주","毎週","副詞・名詞","maeju"],["L2-1064",2,"매표소","出札所・切符売場","名詞","maepyoso"],["L2-1065",2,"맥주","ビール","名詞","maekju"],["L2-1066",2,"머리카락","髪の毛","名詞","meorikarak"],["L2-1067",2,"멀리","遠く","副詞","meolli"],["L2-1068",2,"멈추다","止む・止まる・停まる","動詞","meomchuda"],["L2-1069",2,"멋","洒落","名詞","meot"],["L2-1070",2,"메다","担ぐ・担う・背負う","動詞","meda"],["L2-1071",2,"메모","メモ","名詞","memo"],["L2-1072",2,"메시지","メッセージ・伝言","名詞","mesiji"],["L2-1073",2,"메일","メール","名詞","meil"],["L2-1074",2,"명절","祝祭日・節句","名詞","myeongjeol"],["L2-1075",2,"모기","蚊","名詞","mogi"],["L2-1076",2,"모든","すべての・あらゆる・全","冠形詞","modeun"],["L2-1077",2,"모습","容貌・姿・様子","名詞","moseup"],["L2-1078",2,"모시다","仕える","動詞","mosida"],["L2-1079",2,"모양","模様・様子・形","名詞","moyang"],["L2-1080",2,"모으다","集める・揃える・纏める","動詞","moeuda"],["L2-1081",2,"모이다","集まる・揃う・纏まる","動詞","moida"],["L2-1082",2,"모임","会・会合・集り","名詞","moim"],["L2-1083",2,"모자라다","不足する・足りない","動詞","mojarada"],["L2-1084",2,"목걸이","首飾り・ネックレス","名詞","mokgeori"],["L2-1085",2,"목도리","襟巻き・首巻き・マフラー","名詞","mokdori"],["L2-1086",2,"목소리","声","名詞","moksori"],["L2-1087",2,"목욕","沐浴","名詞","mogyok"],["L2-1088",2,"목적","目的","名詞","mokjeok"],["L2-1089",2,"못생기다","不細工だ・醜い・不器量だ","形容詞","motsaenggida"],["L2-1090",2,"무","大根","名詞","mu"],["L2-1091",2,"무게","重さ・目方・重量","名詞","muge"],["L2-1092",2,"무궁화","むくげの花・槿花","名詞","mugunghwa"],["L2-1093",2,"무료","無料・無代・ただ","名詞","muryo"],["L2-1094",2,"무릎","膝・膝頭","名詞","mureup"],["L2-1095",2,"무섭다","恐い・怖い・恐ろしい","形容詞","museopda"],["L2-1096",2,"무척","とても・非常に・大変","副詞","mucheok"],["L2-1097",2,"문제","問題","名詞","munje"],["L2-1098",2,"물고기","魚","名詞","mulgogi"],["L2-1099",2,"물론","勿論","副詞・名詞","mullon"],["L2-1100",2,"물어보다","聞いてみる・尋ねてみる","動詞","mureoboda"],["L2-1101",2,"미끄러지다","滑る・スリップする","動詞","mikkeureojida"],["L2-1102",2,"미래","未来・将来","名詞","mirae"],["L2-1103",2,"미리","予め・前もって","副詞","miri"],["L2-1104",2,"미술관","美術館","名詞","misulgwan"],["L2-1105",2,"미역국","若布スープ","名詞","miyeokguk"],["L2-1106",2,"미터","メートル","依存名詞","miteo"],["L2-1107",2,"믿다","信じる・信じ込む","動詞","mitda"],["L2-1108",2,"밀가루","小麦粉","名詞","milgaru"],["L2-1109",2,"밀다","押す","動詞","milda"],["L2-1110",2,"바깥","外・外側","名詞","bakkat"],["L2-1111",2,"바깥쪽","外側・表側","名詞","bakkatjjok"],["L2-1112",2,"바뀌다","替わる・代わる・入れ替わる","動詞","bakkwida"],["L2-1113",2,"바닥","平面・底・床","名詞","badak"],["L2-1114",2,"바닷가","海岸・浜辺","名詞","badatga"],["L2-1115",2,"바라다","願う・望む","動詞","barada"],["L2-1116",2,"바라보다","眺める・見詰める・望む","動詞","baraboda"],["L2-1117",2,"바르다","貼り付ける・張り付ける","動詞","bareuda"],["L2-1118",2,"바이올린","バイオリン","名詞","baiollin"],["L2-1119",2,"박수","拍手","名詞","baksu"],["L2-1120",2,"반대","反対","名詞","bandae"],["L2-1121",2,"반드시","必ず・必ずしも・きっと","副詞","bandeusi"],["L2-1122",2,"반바지","半ズボン","名詞","banbaji"],["L2-1123",2,"반지","指輪・リング","名詞","banji"],["L2-1124",2,"반찬","御数・御菜・お菜","名詞","banchan"],["L2-1125",2,"받아쓰다","書き取る","動詞","badasseuda"],["L2-1126",2,"발가락","足指","名詞","balgarak"],["L2-1127",2,"발바닥","足裏","名詞","balbadak"],["L2-1128",2,"밝다","明るい","形容詞・動詞","bakda"],["L2-1129",2,"방금","たった今","副詞・名詞","banggeum"],["L2-1130",2,"방문","部屋のドア","名詞","bangmun"],["L2-1131",2,"방문","訪問","名詞","bangmun"],["L2-1132",2,"방법","方法","名詞","bangbeop"],["L2-1133",2,"방송","放送","名詞","bangsong"],["L2-1134",2,"방송국","放送局","名詞","bangsongguk"],["L2-1135",2,"방향","方向・方角","名詞","banghyang"],["L2-1136",2,"배","倍","名詞","bae"],["L2-1137",2,"배달","配達・出前","名詞","baedal"],["L2-1138",2,"배드민턴","バドミントン","名詞","baedeuminteon"],["L2-1139",2,"배추","白菜","名詞","baechu"],["L2-1140",2,"배탈","食もたれ・食あたり","名詞","baetal"],["L2-1141",2,"뱀","蛇","名詞","baem"],["L2-1142",2,"버릇","癖","名詞","beoreut"],["L2-1143",2,"버리다","捨てる・棄てる","動詞","beorida"],["L2-1144",2,"번째","度目・番目","依存名詞","beonjjae"],["L2-1145",2,"벌","着","依存名詞","beol"],["L2-1146",2,"벌다","稼ぐ・儲ける","動詞","beolda"],["L2-1147",2,"벌써","もう・もはや・いつの間にか","副詞","beolsseo"],["L2-1148",2,"벗다","脱ぐ・外す","動詞","beotda"],["L2-1149",2,"벽","壁","名詞","byeok"],["L2-1150",2,"변하다","変わる","動詞","byeonhada"],["L2-1151",2,"변호사","弁護士","名詞","byeonhosa"],["L2-1152",2,"별","星","名詞","byeol"],["L2-1153",2,"병문안","病気見舞い・見舞い","名詞","byeongmunan"],["L2-1154",2,"보라색","紫色・紫","名詞","borasaek"],["L2-1155",2,"보이다","見える","動詞","boida"],["L2-1156",2,"보이다","見せる","動詞","boida"],["L2-1157",2,"복습","復習","名詞","bokseup"],["L2-1158",2,"복잡하다","複雑だ","形容詞","bokjapada"],["L2-1159",2,"볶다","炒める・煎る・炒る","動詞","bokda"],["L2-1160",2,"볶음밥","チャーハン・焼き飯・炒めご飯","名詞","bokkeumbap"],["L2-1161",2,"봉투","封筒","名詞","bongtu"],["L2-1162",2,"뵙다","御目に掛かる・お会いする","動詞","boepda"],["L2-1163",2,"부끄럽다","恥ずかしい・照れ臭い","形容詞","bukkeureopda"],["L2-1164",2,"부드럽다","柔らかい・滑らかだ","形容詞","budeureopda"],["L2-1165",2,"부럽다","羨ましい","形容詞","bureopda"],["L2-1166",2,"부르다","一杯だ・満腹だ","形容詞","bureuda"],["L2-1167",2,"부부","夫婦・夫妻","名詞","bubu"],["L2-1168",2,"부분","部分","名詞","bubun"],["L2-1169",2,"부인","夫人","名詞","buin"],["L2-1170",2,"부자","金持ち・物持ち・富豪","名詞","buja"],["L2-1171",2,"부장","部長","名詞","bujang"],["L2-1172",2,"부족","不足","名詞","bujok"],["L2-1173",2,"부지런하다","勤勉だ・真面目だ・忠実忠実しい","形容詞","bujireonhada"],["L2-1174",2,"부치다","送る・出す・差し出す","動詞","buchida"],["L2-1175",2,"북쪽","北・北側","名詞","bukjjok"],["L2-1176",2,"분명하다","はっきりしている・明らかだ・明白だ","形容詞","bunmyeonghada"],["L2-1177",2,"분식","粉食","名詞","bunsik"],["L2-1178",2,"분위기","雰囲気・ムード・空気","名詞","bunwigi"],["L2-1179",2,"분홍색","淡紅色・ピンク色","名詞","bunhongsaek"],["L2-1180",2,"불쌍하다","可哀想だ・可哀相だ・気の毒だ","形容詞","bulssanghada"],["L2-1181",2,"불안","不安","名詞","buran"],["L2-1182",2,"불편","不便","名詞","bulpyeon"],["L2-1183",2,"붉다","赤い","形容詞","bukda"],["L2-1184",2,"붙다","付く","動詞","butda"],["L2-1185",2,"붙이다","付ける","動詞","buchida"],["L2-1186",2,"블라우스","ブラウス","名詞","beullauseu"],["L2-1187",2,"비교","比較・比べ","名詞","bigyo"],["L2-1188",2,"비누","石鹸","名詞","binu"],["L2-1189",2,"비다","空く・空である","動詞","bida"],["L2-1190",2,"비디오","ビデオ","名詞","bidio"],["L2-1191",2,"비밀","秘密","名詞","bimil"],["L2-1192",2,"비슷하다","似ている・似通っている","形容詞","biseutada"],["L2-1193",2,"빌딩","ビル","名詞","bilding"],["L2-1194",2,"빠지다","落ちる・落ち込む・陥る","動詞","ppajida"],["L2-1195",2,"빨간색","赤色・赤","名詞","ppalgansaek"],["L2-1196",2,"빨갛다","赤い","形容詞","ppalgata"],["L2-1197",2,"빨다","洗う・洗濯する","動詞","ppalda"],["L2-1198",2,"빨래","洗濯・洗い物","名詞","ppallae"],["L2-1199",2,"빵집","パン屋・ベーカリー","名詞","ppangjip"],["L2-1200",2,"빼다","抜く・外す","動詞","ppaeda"],["L2-1201",2,"뽑다","抜く・引き抜く・抜き取る","動詞","ppopda"],["L2-1202",2,"사거리","十字路・四つ辻・四つ角","名詞","sageori"],["L2-1203",2,"사계절","四季","名詞","sagyejeol"],["L2-1204",2,"사고","事故","名詞","sago"],["L2-1205",2,"사실","事実","名詞・副詞","sasil"],["L2-1206",2,"사업","事業・ビジネス","名詞","saeop"],["L2-1207",2,"사이즈","サイズ","名詞","saijeu"],["L2-1208",2,"사장","社長","名詞","sajang"],["L2-1209",2,"사탕","キャンディー","名詞","satang"],["L2-1210",2,"사흘","三日・三日間","名詞","saheul"],["L2-1211",2,"살","肉","名詞","sal"],["L2-1212",2,"삼거리","三叉路・三つ角","名詞","samgeori"],["L2-1213",2,"삼겹살","サムギョプサル","名詞","samgyeopsal"],["L2-1214",2,"삼촌","叔父・伯父・叔父さん","名詞","samchon"],["L2-1215",2,"상","賞・褒美","名詞","sang"],["L2-1216",2,"상자","箱・函・ケース","名詞","sangja"],["L2-1217",2,"상처","傷","名詞","sangcheo"],["L2-1218",2,"상추","萵苣","名詞","sangchu"],["L2-1219",2,"상품","商品","名詞","sangpum"],["L2-1220",2,"새","鳥","名詞","sae"],["L2-1221",2,"새","新しい","冠形詞","sae"],["L2-1222",2,"새로","新しく・新たに","副詞","saero"],["L2-1223",2,"새롭다","新しい","形容詞","saeropda"],["L2-1224",2,"새벽","夜明け・明け方・暁","名詞","saebyeok"],["L2-1225",2,"새해","新年・新春","名詞","saehae"],["L2-1226",2,"색","色","名詞","saek"],["L2-1227",2,"색깔","色・色彩","名詞","saekkkal"],["L2-1228",2,"샌드위치","サンドイッチ","名詞","saendeuwichi"],["L2-1229",2,"생각나다","思い出す","動詞","saenggangnada"],["L2-1230",2,"생기다","出来る・生ずる","動詞","saenggida"],["L2-1231",2,"생선","生魚・鮮魚","名詞","saengseon"],["L2-1232",2,"서너","三四","冠形詞","seoneo"],["L2-1233",2,"서다","立つ","動詞","seoda"],["L2-1234",2,"서두르다","急ぐ","動詞","seodureuda"],["L2-1235",2,"서랍","引き出し","名詞","seorap"],["L2-1236",2,"서로","互いに・双方ともに・相互に","副詞","seoro"],["L2-1237",2,"서류","書類","名詞","seoryu"],["L2-1238",2,"서비스","サービス","名詞","seobiseu"],["L2-1239",2,"서양","西洋・欧米","名詞","seoyang"],["L2-1240",2,"서쪽","西・西方・西側","名詞","seojjok"],["L2-1241",2,"섞다","混ぜる・交ぜる・混合する","動詞","seokda"],["L2-1242",2,"선배","先輩","名詞","seonbae"],["L2-1243",2,"선선하다","涼しい","形容詞","seonseonhada"],["L2-1244",2,"선수","選手・プレーヤー","名詞","seonsu"],["L2-1245",2,"선택","選択","名詞","seontaek"],["L2-1246",2,"선풍기","扇風機","名詞","seonpunggi"],["L2-1247",2,"설거지","皿洗い・洗い物・食器洗い","名詞","seolgeoji"],["L2-1248",2,"설날","ソルラル・旧正月","名詞","seollal"],["L2-1249",2,"설렁탕","ソルロンタン","名詞","seolleongtang"],["L2-1250",2,"설탕","砂糖","名詞","seoltang"],["L2-1251",2,"섬","島","名詞","seom"],["L2-1252",2,"섭섭하다","寂しい","形容詞","seopseopada"],["L2-1253",2,"성","姓・名字・氏","名詞","seong"],["L2-1254",2,"성격","性格","名詞","seonggyeok"],["L2-1255",2,"성공","成功・成就","名詞","seonggong"],["L2-1256",2,"성적","成績・実績","名詞","seongjeok"],["L2-1257",2,"성함","お名前","名詞","seongham"],["L2-1258",2,"세","歳・才","依存名詞","se"],["L2-1259",2,"세계","世界","名詞","segye"],["L2-1260",2,"세다","強い","形容詞","seda"],["L2-1261",2,"세배","歳拝","名詞","sebae"],["L2-1262",2,"세상","世・地上","名詞","sesang"],["L2-1263",2,"세우다","立てる・起こす","動詞","seuda"],["L2-1264",2,"세탁","洗濯・洗浄・クリーニング","名詞","setak"],["L2-1265",2,"세탁기","洗濯機","名詞","setakgi"],["L2-1266",2,"세탁소","クリーニング屋・洗濯屋","名詞","setakso"],["L2-1267",2,"센터","センター","名詞","senteo"],["L2-1268",2,"센티미터","センチメートル","依存名詞","sentimiteo"],["L2-1269",2,"셋째","三つ目","数詞・冠形詞・名詞","setjjae"],["L2-1270",2,"소","牛","名詞","so"],["L2-1271",2,"소고기","牛肉","名詞","sogogi"],["L2-1272",2,"소리","音","名詞","sori"],["L2-1273",2,"소설","小説","名詞","soseol"],["L2-1274",2,"소식","消息・便り・音沙汰","名詞","sosik"],["L2-1275",2,"소주","焼酎","名詞","soju"],["L2-1276",2,"소중하다","大切だ・大事だ","形容詞","sojunghada"],["L2-1277",2,"소파","ソファー","名詞","sopa"],["L2-1278",2,"소포","小包・小包郵便物","名詞","sopo"],["L2-1279",2,"소풍","ピクニック・遠足・野遊び","名詞","sopung"],["L2-1280",2,"소화제","消化剤","名詞","sohwaje"],["L2-1281",2,"속","内・中・中身","名詞","sok"],["L2-1282",2,"속도","速度・スピード","名詞","sokdo"],["L2-1283",2,"속옷","下着・肌着","名詞","sogot"],["L2-1284",2,"손가락","指","名詞","songarak"],["L2-1285",2,"손녀","孫娘","名詞","sonnyeo"],["L2-1286",2,"손바닥","手の平・掌・手の裏","名詞","sonbadak"],["L2-1287",2,"손수건","ハンカチーフ・ハンカチ・ハンケチ","名詞","sonsugeon"],["L2-1288",2,"송편","松餅","名詞","songpyeon"],["L2-1289",2,"수","数","名詞","su"],["L2-1290",2,"수건","手拭い・手拭き・タオル","名詞","sugeon"],["L2-1291",2,"수고","苦労・労苦・骨折り","名詞","sugo"],["L2-1292",2,"수술","手術・オペ","名詞","susul"],["L2-1293",2,"수영복","水着","名詞","suyeongbok"],["L2-1294",2,"수저","匙と箸","名詞","sujeo"],["L2-1295",2,"순두부찌개","スンドゥブチゲ","名詞","sundubujjigae"],["L2-1296",2,"순서","順序・手順・段取り","名詞","sunseo"],["L2-1297",2,"숟가락","匙・匕・スプーン","名詞","sutgarak"],["L2-1298",2,"술집","酒屋・飲み屋","名詞","suljip"],["L2-1299",2,"숫자","数字","名詞","sutja"],["L2-1300",2,"쉬다","呼吸する・息をする","動詞","swida"],["L2-1301",2,"쉰","五十","数詞・冠形詞","swin"],["L2-1302",2,"스무","二十","冠形詞","seumu"],["L2-1303",2,"스스로","自分で","副詞・名詞","seuseuro"],["L2-1304",2,"스웨터","セーター","名詞","seuweteo"],["L2-1305",2,"스카프","スカーフ","名詞","seukapeu"],["L2-1306",2,"스케이트","スケート・アイススケート","名詞","seukeiteu"],["L2-1307",2,"스키장","スキー場","名詞","seukijang"],["L2-1308",2,"스타","スター","名詞","seuta"],["L2-1309",2,"스트레스","ストレス","名詞","seuteureseu"],["L2-1310",2,"스파게티","スパゲッティ","名詞","seupageti"],["L2-1311",2,"스포츠","スポーツ","名詞","seupocheu"],["L2-1312",2,"슬퍼하다","悲しむ・哀しむ","動詞","seulpeohada"],["L2-1313",2,"슬픔","悲しみ","名詞","seulpeum"],["L2-1314",2,"습관","習慣","名詞","seupgwan"],["L2-1315",2,"시","市","名詞","si"],["L2-1316",2,"시간표","時間表・時間割・タイムテーブル","名詞","siganpyo"],["L2-1317",2,"시계","時計","名詞","sigye"],["L2-1318",2,"시골","田舎","名詞","sigol"],["L2-1319",2,"시끄럽다","うるさい・騒がしい・騒々しい","形容詞","sikkeureopda"],["L2-1320",2,"시내","市内","名詞","sinae"],["L2-1321",2,"시민","市民","名詞","simin"],["L2-1322",2,"시어머니","姑","名詞","sieomeoni"],["L2-1323",2,"식구","家族","名詞","sikgu"],["L2-1324",2,"식다","冷める・冷える","動詞","sikda"],["L2-1325",2,"식빵","食パン","名詞","sikppang"],["L2-1326",2,"식초","酢","名詞","sikcho"],["L2-1327",2,"식탁","食卓","名詞","siktak"],["L2-1328",2,"식품","食品","名詞","sikpum"],["L2-1329",2,"신랑","花婿・お婿さん・新郎","名詞","sillang"],["L2-1330",2,"신부","花嫁","名詞","sinbu"],["L2-1331",2,"신분증","身分証","名詞","sinbunjeung"],["L2-1332",2,"신선하다","新鮮だ","形容詞","sinseonhada"],["L2-1333",2,"신청","申請・申込み","名詞","sincheong"],["L2-1334",2,"신호","信号・合図・シグナル","名詞","sinho"],["L2-1335",2,"신호등","信号灯","名詞","sinhodeung"],["L2-1336",2,"신혼여행","新婚旅行","名詞","sinhonyeohaeng"],["L2-1337",2,"싣다","載せる・積む","動詞","sitda"],["L2-1338",2,"실수","誤り・失敗・間違い","名詞","silsu"],["L2-1339",2,"실패","失敗","名詞","silpae"],["L2-1340",2,"심다","植える","動詞","simda"],["L2-1341",2,"심심하다","退屈だ・詰まらない","形容詞","simsimhada"],["L2-1342",2,"심하다","ひどい・激しい・きつい","形容詞","simhada"],["L2-1343",2,"싸다","包む","動詞","ssada"],["L2-1344",2,"싸우다","喧嘩する・争う・戦う","動詞","ssauda"],["L2-1345",2,"쌀","米","名詞","ssal"],["L2-1346",2,"쌀쌀하다","肌寒い・うすら寒い","形容詞","ssalssalhada"],["L2-1347",2,"쌓다","積む","動詞","ssata"],["L2-1348",2,"썰다","切る・刻む","動詞","sseolda"],["L2-1349",2,"쓰다","被る","動詞","sseuda"],["L2-1350",2,"쓰레기","ごみ","名詞","sseuregi"],["L2-1351",2,"쓰레기통","ごみ箱","名詞","sseuregitong"],["L2-1352",2,"씹다","噛む・咀嚼する","動詞","ssipda"],["L2-1353",2,"아가씨","お嬢さん","名詞","agassi"],["L2-1354",2,"아까","さっき","副詞・名詞","akka"],["L2-1355",2,"아나운서","アナウンサー・アナ","名詞","anaunseo"],["L2-1356",2,"아니","いや・いえ・ううん","感嘆詞","ani"],["L2-1357",2,"아들","息子","名詞","adeul"],["L2-1358",2,"아래쪽","下の方・下方","名詞","araejjok"],["L2-1359",2,"아마","多分・恐らく","副詞","ama"],["L2-1360",2,"아무","どんな〜でも","冠形詞・代名詞","amu"],["L2-1361",2,"아무것","何","名詞","amugeot"],["L2-1362",2,"아무리","幾ら・どんなに","副詞","amuri"],["L2-1363",2,"아버님","御父様","名詞","abeonim"],["L2-1364",2,"아빠","パパ・お父ちゃん","名詞","appa"],["L2-1365",2,"아줌마","アジュンマ・小母さん","名詞","ajumma"],["L2-1366",2,"악기","楽器","名詞","akgi"],["L2-1367",2,"안개","霧","名詞","angae"],["L2-1368",2,"안내문","案内文・お知らせ","名詞","annaemun"],["L2-1369",2,"안다","抱く","動詞","anda"],["L2-1370",2,"안되다","できない・ならない","動詞","andoeda"],["L2-1371",2,"안전","安全","名詞","anjeon"],["L2-1372",2,"안쪽","内側・内部・内面","名詞","anjjok"],["L2-1373",2,"알맞다","程好い・適当だ","形容詞","almatda"],["L2-1374",2,"알아보다","調べる","動詞","araboda"],["L2-1375",2,"앞쪽","前の方・前方","名詞","apjjok"],["L2-1376",2,"애","子・子供","名詞","ae"],["L2-1377",2,"애인","恋人","名詞","aein"],["L2-1378",2,"앨범","アルバム","名詞","aelbeom"],["L2-1379",2,"야","やあ・おや","感嘆詞","ya"],["L2-1380",2,"야채","野菜・青物・蔬菜","名詞","yachae"],["L2-1381",2,"약간","少し","副詞・名詞","yakgan"],["L2-1382",2,"약사","薬剤師","名詞","yaksa"],["L2-1383",2,"약하다","弱い","形容詞","yakada"],["L2-1384",2,"얇다","薄い","形容詞","yalda"],["L2-1385",2,"양말","靴下","名詞","yangmal"],["L2-1386",2,"양복","スーツ・背広","名詞","yangbok"],["L2-1387",2,"양식","洋食・西洋料理","名詞","yangsik"],["L2-1388",2,"양식집","洋食店","名詞","yangsikjip"],["L2-1389",2,"양치질","歯磨き","名詞","yangchijil"],["L2-1390",2,"얘기","話","名詞","yaegi"],["L2-1391",2,"어","あ・あら・や","感嘆詞","eo"],["L2-1392",2,"어깨","肩","名詞","eokkae"],["L2-1393",2,"어둡다","暗い","形容詞","eodupda"],["L2-1394",2,"어떠하다","どうだ・どんな","形容詞","eotteohada"],["L2-1395",2,"어른","大人・成人","名詞","eoreun"],["L2-1396",2,"어리다","幼い","形容詞","eorida"],["L2-1397",2,"어린아이","子供・児童・小児","名詞","eorinai"],["L2-1398",2,"어린이","児童・子供","名詞","eorini"],["L2-1399",2,"어머님","御母様","名詞","eomeonim"],["L2-1400",2,"어울리다","和合する・融和する・相和する","動詞","eoullida"],["L2-1401",2,"어젯밤","昨夜・夕べ","名詞","eojetbam"],["L2-1402",2,"언어","言語","名詞","eoneo"],["L2-1403",2,"언제나","何時も・常に","副詞","eonjena"],["L2-1404",2,"얻다","貰う・貰い受ける","動詞","eotda"],["L2-1405",2,"얼다","凍る・凍て付く","動詞","eolda"],["L2-1406",2,"얼음","氷","名詞","eoreum"],["L2-1407",2,"엄마","ママ・お母ちゃん","名詞","eomma"],["L2-1408",2,"엉덩이","尻・けつ・臀部","名詞","eongdeongi"],["L2-1409",2,"엘리베이터","エレベーター・昇降機","名詞","ellibeiteo"],["L2-1410",2,"여기저기","あちこち・あちらこちら・あっちこっち","名詞","yeogijeogi"],["L2-1411",2,"여성","女性・婦人","名詞","yeoseong"],["L2-1412",2,"여쭙다","伺う","動詞","yeojjupda"],["L2-1413",2,"여학생","女学生・女子学生","名詞","yeohaksaeng"],["L2-1414",2,"여행지","旅行先","名詞","yeohaengji"],["L2-1415",2,"역사","歴史","名詞","yeoksa"],["L2-1416",2,"역시","又・矢張り・矢っ張り","副詞","yeoksi"],["L2-1417",2,"연결","連結","名詞","yeongyeol"],["L2-1418",2,"연락","連絡","名詞","yeollak"],["L2-1419",2,"연락처","連絡先","名詞","yeollakcheo"],["L2-1420",2,"연말","年末・歳末・歳暮","名詞","yeonmal"],["L2-1421",2,"연세","お歳","名詞","yeonse"],["L2-1422",2,"연예인","芸能人","名詞","yeonyein"],["L2-1423",2,"연휴","連休","名詞","yeonhyu"],["L2-1424",2,"열","熱","名詞","yeol"],["L2-1425",2,"열리다","開く","動詞","yeollida"],["L2-1426",2,"열차","列車","名詞","yeolcha"],["L2-1427",2,"열흘","十日","名詞","yeolheul"],["L2-1428",2,"엽서","葉書・郵便葉書","名詞","yeopseo"],["L2-1429",2,"영수증","領収書・領収証・受領証","名詞","yeongsujeung"],["L2-1430",2,"영하","零下・氷点下","名詞","yeongha"],["L2-1431",2,"옆집","隣家・隣","名詞","yeopjip"],["L2-1432",2,"예매","予約","名詞","yemae"],["L2-1433",2,"예순","六十","数詞・冠形詞","yesun"],["L2-1434",2,"예술","芸術","名詞","yesul"],["L2-1435",2,"예습","予習","名詞","yeseup"],["L2-1436",2,"예약","予約","名詞","yeyak"],["L2-1437",2,"옛","昔の","冠形詞","yet"],["L2-1438",2,"옛날","昔・昔日","名詞","yennal"],["L2-1439",2,"오래","長く・長い間","副詞","orae"],["L2-1440",2,"오래간만","久久・久しぶり","名詞","oraeganman"],["L2-1441",2,"오래되다","久しい・古い","形容詞","oraedoeda"],["L2-1442",2,"오랜만","久久・久しぶり","名詞","oraenman"],["L2-1443",2,"오랫동안","長い間・長らく・久しく","名詞","oraetdongan"],["L2-1444",2,"오르다","上る・登る・上がる","動詞","oreuda"],["L2-1445",2,"오른손","右手","名詞","oreunson"],["L2-1446",2,"오이","胡瓜","名詞","oi"],["L2-1447",2,"온도","温度","名詞","ondo"],["L2-1448",2,"올라오다","上がって来る・上って来る・登って来る","動詞","ollaoda"],["L2-1449",2,"올리다","上げる・引き上げる・高める","動詞","ollida"],["L2-1450",2,"올림","拝","名詞","ollim"],["L2-1451",2,"올림픽","オリンピック","名詞","ollimpik"],["L2-1452",2,"옳다","正しい","形容詞","olta"],["L2-1453",2,"옷걸이","ハンガー・洋服掛け・衣紋掛け","名詞","otgeori"],["L2-1454",2,"옷장","箪笥・洋服箪笥・クローゼット","名詞","otjang"],["L2-1455",2,"와이셔츠","ワイシャツ","名詞","waisyeocheu"],["L2-1456",2,"완전히","完全に・完璧に","副詞","wanjeonhi"],["L2-1457",2,"왕","王","名詞","wang"],["L2-1458",2,"왜냐하면","何故なら・何故ならば・何故かというと","副詞","waenyahamyeon"],["L2-1459",2,"외롭다","寂しい・心細い","形容詞","oeropda"],["L2-1460",2,"외우다","暗記する・覚える・記憶する","動詞","oeuda"],["L2-1461",2,"외출","外出","名詞","oechul"],["L2-1462",2,"왼손","左手","名詞","oenson"],["L2-1463",2,"요금","料金","名詞","yogeum"],["L2-1464",2,"요리사","料理人","名詞","yorisa"],["L2-1465",2,"우동","饂飩","名詞","udong"],["L2-1466",2,"우리나라","我が国","名詞","urinara"],["L2-1467",2,"우선","先ず・取りあえず・先に","副詞","useon"],["L2-1468",2,"운동복","運動着・トレーニングウエア","名詞","undongbok"],["L2-1469",2,"운전사","運転手・運転士","名詞","unjeonsa"],["L2-1470",2,"울산","蔚山","名詞","ulsan"],["L2-1471",2,"울음","泣き","名詞","ureum"],["L2-1472",2,"움직이다","動く・動かす","動詞","umjigida"],["L2-1473",2,"웃음","笑い・笑み","名詞","useum"],["L2-1474",2,"원피스","ワンピース","名詞","wonpiseu"],["L2-1475",2,"원하다","願う・望む・欲しい","動詞","wonhada"],["L2-1476",2,"월급","月給・月俸・サラリー","名詞","wolgeup"],["L2-1477",2,"위쪽","上側・上方","名詞","wijjok"],["L2-1478",2,"위치","位置","名詞","wichi"],["L2-1479",2,"위험","危険","名詞","wiheom"],["L2-1480",2,"유리","硝子","名詞","yuri"],["L2-1481",2,"유치원","幼稚園","名詞","yuchiwon"],["L2-1482",2,"유학","留学","名詞","yuhak"],["L2-1483",2,"유학생","留学生","名詞","yuhaksaeng"],["L2-1484",2,"유행","流行・流行り","名詞","yuhaeng"],["L2-1485",2,"육교","歩道橋","名詞","yukgyo"],["L2-1486",2,"윷놀이","ユンノリ","名詞","yunnori"],["L2-1487",2,"음료","飲み物・飲物・飲料","名詞","eumnyo"],["L2-1488",2,"음식점","飲食店","名詞","eumsikjeom"],["L2-1489",2,"음악가","音楽家・ミュージシャン","名詞","eumakga"],["L2-1490",2,"응","うん・あ","感嘆詞","eung"],["L2-1491",2,"의미","意味","名詞","uimi"],["L2-1492",2,"이","歯・歯牙","名詞","i"],["L2-1493",2,"이거","此れ","代名詞","igeo"],["L2-1494",2,"이곳","ここ","代名詞","igot"],["L2-1495",2,"이기다","勝つ・打ち勝つ・負かす","動詞","igida"],["L2-1496",2,"이날","此の日・其の日・当日","名詞","inal"],["L2-1497",2,"이때","此の時・今","名詞","ittae"],["L2-1498",2,"이런","こんな","冠形詞","ireon"],["L2-1499",2,"이렇다","こうだ","形容詞","ireota"],["L2-1500",2,"이르다","早い","形容詞","ireuda"],["L2-1501",2,"이마","額・おでこ","名詞","ima"],["L2-1502",2,"이모","叔母・伯母","名詞","imo"],["L2-1503",2,"이미","既に・已に・もう","副詞","imi"],["L2-1504",2,"이분","此の方","代名詞","ibun"],["L2-1505",2,"이불","掛け布団・掛布団","名詞","ibul"],["L2-1506",2,"이사","引越し","名詞","isa"],["L2-1507",2,"이삿짐","引っ越し荷物","名詞","isatjim"],["L2-1508",2,"이상","以上","名詞","isang"],["L2-1509",2,"이상","異常","名詞","isang"],["L2-1510",2,"이용","利用","名詞","iyong"],["L2-1511",2,"이웃","隣","名詞","iut"],["L2-1512",2,"이전","以前・已前","名詞","ijeon"],["L2-1513",2,"이제","今","副詞・名詞","ije"],["L2-1514",2,"이틀","二日","名詞","iteul"],["L2-1515",2,"이해","理解・了解","名詞","ihae"],["L2-1516",2,"이후","以後・已後・今後","名詞","ihu"],["L2-1517",2,"익다","熟する・実る・熟れる","動詞","ikda"],["L2-1518",2,"익숙하다","慣れる","形容詞","iksukada"],["L2-1519",2,"인기","人気","名詞","ingi"],["L2-1520",2,"인삼","高麗人参・朝鮮人参","名詞","insam"],["L2-1521",2,"인형","人形","名詞","inhyeong"],["L2-1522",2,"일기","日記","名詞","ilgi"],["L2-1523",2,"일부","一部","名詞","ilbu"],["L2-1524",2,"일식","和食","名詞","ilsik"],["L2-1525",2,"일식집","和食屋・和食店・和食レストラン","名詞","ilsikjip"],["L2-1526",2,"일어서다","立ち上がる・立上がる","動詞","ireoseoda"],["L2-1527",2,"잃다","失う・忘れる・無くす","動詞","ilta"],["L2-1528",2,"잃어버리다","失う・忘れる・無くす","動詞","ireobeorida"],["L2-1529",2,"입구","入り口","名詞","ipgu"],["L2-1530",2,"입술","唇","名詞","ipsul"],["L2-1531",2,"입원","入院","名詞","ibwon"],["L2-1532",2,"입장권","入場券","名詞","ipjanggwon"],["L2-1533",2,"입학","入学・入門","名詞","iphak"],["L2-1534",2,"잊다","忘れる","動詞","itda"],["L2-1535",2,"잊어버리다","忘れる","動詞","ijeobeorida"],["L2-1536",2,"잎","葉・葉っぱ","名詞","ip"],["L2-1537",2,"자기소개","自己紹介","名詞","jagisogae"],["L2-1538",2,"자꾸","頻りに・引っ切り無しに","副詞","jakku"],["L2-1539",2,"자동판매기","自動販売機・自販機","名詞","jadongpanmaegi"],["L2-1540",2,"자라다","育つ・成長する・伸びる","動詞","jarada"],["L2-1541",2,"자랑","自慢・誇り","名詞","jarang"],["L2-1542",2,"자르다","切る・断ち切る・断切る","動詞","jareuda"],["L2-1543",2,"자리","場・場所・空間","名詞","jari"],["L2-1544",2,"자세히","詳しく・委しく・精しく","副詞","jasehi"],["L2-1545",2,"자식","子息・子・子供","名詞","jasik"],["L2-1546",2,"자신","自分","名詞","jasin"],["L2-1547",2,"자연","自然","名詞","jayeon"],["L2-1548",2,"자유","自由","名詞","jayu"],["L2-1549",2,"자장면","チャジャンミョン","名詞","jajangmyeon"],["L2-1550",2,"자판기","自販機・自動販売機","名詞","japangi"],["L2-1551",2,"잔치","宴・宴会・酒盛り","名詞","janchi"],["L2-1552",2,"잘되다","捗る・成功する・良く出来る","動詞","jaldoeda"],["L2-1553",2,"잘못되다","間違う・間違える・誤る","動詞","jalmotdoeda"],["L2-1554",2,"잘못하다","過つ・悪い","動詞","jalmotada"],["L2-1555",2,"잘생기다","格好いい","形容詞","jalsaenggida"],["L2-1556",2,"잠자다","寝る・寐る・眠る","動詞","jamjada"],["L2-1557",2,"잡다","握る・掴む・攫む","動詞","japda"],["L2-1558",2,"잡지","雑誌・マガジン","名詞","japji"],["L2-1559",2,"장","枚・張","依存名詞","jang"],["L2-1560",2,"장갑","手袋","名詞","janggap"],["L2-1561",2,"장난감","玩具・翫具","名詞","jangnangam"],["L2-1562",2,"장마","梅雨・黴雨","名詞","jangma"],["L2-1563",2,"장미","薔薇","名詞","jangmi"],["L2-1564",2,"재료","材料","名詞","jaeryo"],["L2-1565",2,"재미","楽しみ・興味","名詞","jaemi"],["L2-1566",2,"재채기","嚔・嚏","名詞","jaechaegi"],["L2-1567",2,"저거","彼","代名詞","jeogeo"],["L2-1568",2,"저곳","彼処・彼所・彼方","代名詞","jeogot"],["L2-1569",2,"저금","貯金","名詞","jeogeum"],["L2-1570",2,"저런","あんな","冠形詞","jeoreon"],["L2-1571",2,"저렇다","ああだ","形容詞","jeoreota"],["L2-1572",2,"저번","此の前・此の間・先日","名詞","jeobeon"],["L2-1573",2,"저분","彼の方","代名詞","jeobun"],["L2-1574",2,"저희","私達・自分達","代名詞","jeohui"],["L2-1575",2,"적다","書く・記す","動詞","jeokda"],["L2-1576",2,"적당하다","適当だ","形容詞","jeokdanghada"],["L2-1577",2,"전","全","冠形詞","jeon"],["L2-1578",2,"전기","電気","名詞","jeongi"],["L2-1579",2,"전부","全部","副詞・名詞","jeonbu"],["L2-1580",2,"전철","電車","名詞","jeoncheol"],["L2-1581",2,"전체","全体","名詞","jeonche"],["L2-1582",2,"전하다","伝わる","動詞","jeonhada"],["L2-1583",2,"전혀","全然・全く・さっぱり","副詞","jeonhyeo"],["L2-1584",2,"전화기","電話機・電話","名詞","jeonhwagi"],["L2-1585",2,"젊다","若い","形容詞","jeomda"],["L2-1586",2,"점수","点数","名詞","jeomsu"],["L2-1587",2,"점심시간","昼休み・ランチタイム","名詞","jeomsimsigan"],["L2-1588",2,"점점","段段・次第に・徐徐に","副詞","jeomjeom"],["L2-1589",2,"접다","折る・畳む","動詞","jeopda"],["L2-1590",2,"접시","皿","名詞","jeopsi"],["L2-1591",2,"젓가락","箸","名詞","jeotgarak"],["L2-1592",2,"정거장","停留所・停留場・乗り場","名詞","jeonggeojang"],["L2-1593",2,"정도","程度・度合・度合い","名詞","jeongdo"],["L2-1594",2,"정리","整理","名詞","jeongni"],["L2-1595",2,"정문","正門・表門","名詞","jeongmun"],["L2-1596",2,"정원","庭園","名詞","jeongwon"],["L2-1597",2,"정하다","決める・定める・決定する","動詞","jeonghada"],["L2-1598",2,"정확","正確","名詞","jeonghwak"],["L2-1599",2,"젖다","濡れる・湿る","動詞","jeotda"],["L2-1600",2,"제목","題目・表題・標題","名詞","jemok"],["L2-1601",2,"조금씩","少しずつ・徐徐に","副詞","jogeumssik"],["L2-1602",2,"조심","用心・要心","名詞","josim"],["L2-1603",2,"조용히","静かに・閑かに・物静かに","副詞","joyonghi"],["L2-1604",2,"조카","猶子・姪・甥","名詞","joka"],["L2-1605",2,"졸다","居眠る・居眠りする・うとうとする","動詞","jolda"],["L2-1606",2,"좁다","狭い","形容詞","jopda"],["L2-1607",2,"종류","種類","名詞","jongnyu"],["L2-1608",2,"종이","紙・ペーパー","名詞","jongi"],["L2-1609",2,"주머니","袋・金袋・巾着","名詞","jumeoni"],["L2-1610",2,"주문","注文・註文・オーダー","名詞","jumun"],["L2-1611",2,"주변","周辺","名詞","jubyeon"],["L2-1612",2,"주사","注射","名詞","jusa"],["L2-1613",2,"주위","周囲・周り","名詞","juwi"],["L2-1614",2,"주차","駐車","名詞","jucha"],["L2-1615",2,"주차장","駐車場・パーキング","名詞","juchajang"],["L2-1616",2,"주황색","橙色・オレンジ色","名詞","juhwangsaek"],["L2-1617",2,"죽다","死ぬ・死亡する・枯れる","動詞","jukda"],["L2-1618",2,"줄","紐・列","名詞","jul"],["L2-1619",2,"줄다","減る・減少する・縮む","動詞","julda"],["L2-1620",2,"줄이다","減らす・減少させる・下げる","動詞","jurida"],["L2-1621",2,"줍다","拾う・拾い上げる","動詞","jupda"],["L2-1622",2,"중간","中間・間","名詞","junggan"],["L2-1623",2,"중국집","中国料理店・中華料理屋","名詞","junggukjip"],["L2-1624",2,"중심","中心・真ん中・中央","名詞","jungsim"],["L2-1625",2,"중앙","中央・中心・真ん中","名詞","jungang"],["L2-1626",2,"중요","重要","名詞","jungyo"],["L2-1627",2,"중학교","中学校・中学","名詞","junghakgyo"],["L2-1628",2,"중학생","中学生","名詞","junghaksaeng"],["L2-1629",2,"즐거워하다","楽しそうにする・喜ぶ・嬉しがる","動詞","jeulgeowohada"],["L2-1630",2,"즐겁다","楽しい","形容詞","jeulgeopda"],["L2-1631",2,"즐기다","楽しむ","動詞","jeulgida"],["L2-1632",2,"지각","遅刻","名詞","jigak"],["L2-1633",2,"지나가다","過ぎる・過ぎ行く・過ぎ去る","動詞","jinagada"],["L2-1634",2,"지난번","この前・この間・前回","名詞","jinanbeon"],["L2-1635",2,"지다","負ける・敗れる","動詞","jida"],["L2-1636",2,"지도","地図","名詞","jido"],["L2-1637",2,"지루하다","退屈だ・退屈する・飽き飽きする","形容詞","jiruhada"],["L2-1638",2,"지르다","叫ぶ・怒鳴る","動詞","jireuda"],["L2-1639",2,"지방","地方","名詞","jibang"],["L2-1640",2,"지우다","消す・落とす・なくす","動詞","jiuda"],["L2-1641",2,"지키다","守る・保護する・守備する","動詞","jikida"],["L2-1642",2,"지하","地下","名詞","jiha"],["L2-1643",2,"지하도","アンダーパス・地下道","名詞","jihado"],["L2-1644",2,"직장","職場・勤め先・勤務先","名詞","jikjang"],["L2-1645",2,"직접","直接","副詞・名詞","jikjeop"],["L2-1646",2,"진짜","本当に・本物","副詞・名詞","jinjja"],["L2-1647",2,"진하다","濃い","形容詞","jinhada"],["L2-1648",2,"짐","荷・荷物","名詞","jim"],["L2-1649",2,"집들이","引っ越し祝い","名詞","jipdeuri"],["L2-1650",2,"집안일","家事","名詞","jibanil"],["L2-1651",2,"짓다","作る・造る・炊く","動詞","jitda"],["L2-1652",2,"짜증","癇癪・苛立ち","名詞","jjajeung"],["L2-1653",2,"짝","対・ペア・パートナー","名詞","jjak"],["L2-1654",2,"짧다","短い","形容詞","jjalda"],["L2-1655",2,"짬뽕","チャンポン","名詞","jjamppong"],["L2-1656",2,"찌개","チゲ","名詞","jjigae"],["L2-1657",2,"찌다","太る・肉が付く","動詞","jjida"],["L2-1658",2,"찌다","蒸す・蒸し暑い","動詞","jjida"],["L2-1659",2,"차","茶・お茶","名詞","cha"],["L2-1660",2,"차","車","名詞","cha"],["L2-1661",2,"차갑다","冷たい・冷えている・冷え冷えしている","形容詞","chagapda"],["L2-1662",2,"차다","満ちる・充ちる・詰まる","動詞","chada"],["L2-1663",2,"차다","蹴る・蹴飛ばす・蹴上げる","動詞","chada"],["L2-1664",2,"차다","着ける・はめる","動詞","chada"],["L2-1665",2,"차다","冷たい・冷えている","形容詞","chada"],["L2-1666",2,"차례","順序・順番・順","名詞","charye"],["L2-1667",2,"착하다","善良だ・良い・優しい","形容詞","chakada"],["L2-1668",2,"찬물","冷水","名詞","chanmul"],["L2-1669",2,"참다","堪える・怺える・忍ぶ","動詞","chamda"],["L2-1670",2,"찾아가다","会いに行く・訪ねて行く・訪れる","動詞","chajagada"],["L2-1671",2,"찾아오다","やって来る・訪ねて来る・訪れて来る","動詞","chajaoda"],["L2-1672",2,"채소","野菜・蔬菜・青物","名詞","chaeso"],["L2-1673",2,"책장","本箱・本棚","名詞","chaekjang"],["L2-1674",2,"첫","初・最初","冠形詞","cheot"],["L2-1675",2,"첫날","初日","名詞","cheonnal"],["L2-1676",2,"첫째","いちばん【一番」・第一・第一位","数詞・冠形詞・名詞","cheotjjae"],["L2-1677",2,"청년","青年・若者・若人","名詞","cheongnyeon"],["L2-1678",2,"청바지","ジーンズ・ジーパン・デニム","名詞","cheongbaji"],["L2-1679",2,"청소년","青少年","名詞","cheongsonyeon"],["L2-1680",2,"체육관","体育館","名詞","cheyukgwan"],["L2-1681",2,"쳐다보다","見上げる・仰ぎ見る","動詞","chyeodaboda"],["L2-1682",2,"초","初め・初期","依存名詞","cho"],["L2-1683",2,"초","秒","依存名詞","cho"],["L2-1684",2,"초대장","招待状","名詞","chodaejang"],["L2-1685",2,"초등학교","小学校","名詞","chodeunghakgyo"],["L2-1686",2,"초등학생","小学生","名詞","chodeunghaksaeng"],["L2-1687",2,"초록색","緑・緑色・草色","名詞","choroksaek"],["L2-1688",2,"최고","最高","名詞","choego"],["L2-1689",2,"최근","最近","名詞","choegeun"],["L2-1690",2,"추석","チュソク・旧暦の盆休み","名詞","chuseok"],["L2-1691",2,"축구공","サッカーボール","名詞","chukgugong"],["L2-1692",2,"출구","出口","名詞","chulgu"],["L2-1693",2,"출근","出勤・出社","名詞","chulgeun"],["L2-1694",2,"출석","出席","名詞","chulseok"],["L2-1695",2,"출입","出入り","名詞","churip"],["L2-1696",2,"출입국","出入国","名詞","churipguk"],["L2-1697",2,"출장","出張","名詞","chuljang"],["L2-1698",2,"출퇴근","出退勤","名詞","chultoegeun"],["L2-1699",2,"충분하다","十分だ・充分だ・足りる","形容詞","chungbunhada"],["L2-1700",2,"취소","取り消し・中止・キャンセル","名詞","chwiso"],["L2-1701",2,"취직","就職・就業・就労","名詞","chwijik"],["L2-1702",2,"치과","歯科","名詞","chigwa"],["L2-1703",2,"치료","治療・療治","名詞","chiryo"],["L2-1704",2,"치약","歯磨き・歯磨粉","名詞","chiyak"],["L2-1705",2,"치킨","フライドチキン・鶏のから揚げ","名詞","chikin"],["L2-1706",2,"친척","親戚・親族・親類","名詞","chincheok"],["L2-1707",2,"침실","寝室・ベッドルーム","名詞","chimsil"],["L2-1708",2,"칫솔","歯ブラシ","名詞","chitsol"],["L2-1709",2,"칭찬","称賛","名詞","chingchan"],["L2-1710",2,"카레","カレー・カリー・カレー粉","名詞","kare"],["L2-1711",2,"카페","カフェ・コーヒー店・喫茶店","名詞","kape"],["L2-1712",2,"칼","刀・包丁・ナイフ","名詞","kal"],["L2-1713",2,"칼국수","カルグクス","名詞","kalguksu"],["L2-1714",2,"켜다","挽く・引く","動詞","kyeoda"],["L2-1715",2,"켤레","足・対・組","依存名詞","kyeolle"],["L2-1716",2,"코끼리","象","名詞","kokkiri"],["L2-1717",2,"콧물","鼻水・鼻汁・水洟","名詞","konmul"],["L2-1718",2,"콩","豆・荳・菽","名詞","kong"],["L2-1719",2,"크기","大きさ・サイズ","名詞","keugi"],["L2-1720",2,"크리스마스","クリスマス","名詞","keuriseumaseu"],["L2-1721",2,"큰소리","大声・怒鳴り声","名詞","keunsori"],["L2-1722",2,"키우다","育てる・飼う・飼育する","動詞","kiuda"],["L2-1723",2,"킬로그램","キログラム・キロ","依存名詞","killogeuraem"],["L2-1724",2,"킬로미터","キロメートル・キロ","依存名詞","killomiteo"],["L2-1725",2,"타다","入れる・混ぜる・加える","動詞","tada"],["L2-1726",2,"탕수육","酢豚","名詞","tangsuyuk"],["L2-1727",2,"태극기","太極旗","名詞","taegeukgi"],["L2-1728",2,"태도","態度・姿勢","名詞","taedo"],["L2-1729",2,"태어나다","生まれる・出生する・誕生する","動詞","taeeonada"],["L2-1730",2,"태풍","台風","名詞","taepung"],["L2-1731",2,"택배","宅配・宅配便","名詞","taekbae"],["L2-1732",2,"테니스장","テニスコート・庭球場","名詞","teniseujang"],["L2-1733",2,"테이블","テーブル","名詞","teibeul"],["L2-1734",2,"토끼","兎","名詞","tokki"],["L2-1735",2,"토마토","トマト","名詞","tomato"],["L2-1736",2,"통장","通帳","名詞","tongjang"],["L2-1737",2,"통화","通話","名詞","tonghwa"],["L2-1738",2,"퇴원","退院","名詞","toewon"],["L2-1739",2,"튀기다","揚げる","動詞","twigida"],["L2-1740",2,"튀김","天ぷら・揚げ物・フライ","名詞","twigim"],["L2-1741",2,"트럭","トラック","名詞","teureok"],["L2-1742",2,"특별히","特別に","副詞","teukbyeolhi"],["L2-1743",2,"튼튼하다","丈夫だ・頑丈だ","形容詞","teunteunhada"],["L2-1744",2,"틀다","捻る・回す・ねじる","動詞","teulda"],["L2-1745",2,"틀리다","間違う・間違える","動詞","teullida"],["L2-1746",2,"팀","チーム・組","名詞","tim"],["L2-1747",2,"파란색","青色・青い色・ブルー","名詞","paransaek"],["L2-1748",2,"파랗다","青い","形容詞","parata"],["L2-1749",2,"팔리다","売られる・売れる","動詞","pallida"],["L2-1750",2,"펴다","広げる・開く","動詞","pyeoda"],["L2-1751",2,"편리","便利","名詞","pyeolli"],["L2-1752",2,"편안","気楽・心地よさ・平安","名詞","pyeonan"],["L2-1753",2,"편찮다","心地よくない・具合が悪い","形容詞","pyeonchanta"],["L2-1754",2,"편하다","楽だ・気楽だ・心地よい","形容詞","pyeonhada"],["L2-1755",2,"평소","平素・普段・常日頃","名詞","pyeongso"],["L2-1756",2,"평일","平日・普段・平素","名詞","pyeongil"],["L2-1757",2,"포장","包装・ラッピング","名詞","pojang"],["L2-1758",2,"푸르다","青い・青青とする","形容詞","pureuda"],["L2-1759",2,"푹","ぐっすり・ゆったり","副詞","puk"],["L2-1760",2,"풀다","解く・解きほぐす","動詞","pulda"],["L2-1761",2,"풍경","風景・風光・景色","名詞","punggyeong"],["L2-1762",2,"프라이팬","フライパン","名詞","peuraipaen"],["L2-1763",2,"피","血・血液","名詞","pi"],["L2-1764",2,"피다","咲く・開く","動詞","pida"],["L2-1765",2,"피자","ピザ・ピッツァ","名詞","pija"],["L2-1766",2,"하늘","天・空","名詞","haneul"],["L2-1767",2,"하늘색","空色","名詞","haneulsaek"],["L2-1768",2,"하다","する","接辞","hada"],["L2-1769",2,"하숙비","下宿代","名詞","hasukbi"],["L2-1770",2,"하얀색","白色","名詞","hayansaek"],["L2-1771",2,"하얗다","白い","形容詞","hayata"],["L2-1772",2,"학기","学期","名詞","hakgi"],["L2-1773",2,"학년","学年","名詞","hangnyeon"],["L2-1774",2,"학원","学院・学園・学校","名詞","hagwon"],["L2-1775",2,"한강","漢江","名詞","hangang"],["L2-1776",2,"한글","ハングル","名詞","hangeul"],["L2-1777",2,"한두","一二・一つ二つ","冠形詞","handu"],["L2-1778",2,"한번","一度","名詞","hanbeon"],["L2-1779",2,"한식","韓国料理","名詞","hansik"],["L2-1780",2,"한식집","韓国料理店","名詞","hansikjip"],["L2-1781",2,"한옥","韓屋","名詞","hanok"],["L2-1782",2,"한잔","一杯","名詞","hanjan"],["L2-1783",2,"한턱","奢り・御馳走","名詞","hanteok"],["L2-1784",2,"할인","割引・ディスカウント","名詞","harin"],["L2-1785",2,"항공","航空","名詞","hanggong"],["L2-1786",2,"항공권","航空券","名詞","hanggonggwon"],["L2-1787",2,"항상","いつも・常に","副詞","hangsang"],["L2-1788",2,"해","日・太陽","名詞・依存名詞","hae"],["L2-1789",2,"해마다","毎年","副詞","haemada"],["L2-1790",2,"해외","海外・外国","名詞","haeoe"],["L2-1791",2,"해외여행","海外旅行","名詞","haeoeyeohaeng"],["L2-1792",2,"햄버거","ハンバーガー","名詞","haembeogeo"],["L2-1793",2,"햇빛","日差し・日光","名詞","haetbit"],["L2-1794",2,"행동","行動・振る舞い・行い","名詞","haengdong"],["L2-1795",2,"행복","幸福・幸せ・幸い","名詞","haengbok"],["L2-1796",2,"행사","行事・催し","名詞","haengsa"],["L2-1797",2,"허리","腰","名詞","heori"],["L2-1798",2,"헤어지다","別れる・離れる","動詞","heeojida"],["L2-1799",2,"헬스클럽","フィットネスクラブ・ヘルスクラブ・スポーツクラブ","名詞","helseukeulleop"],["L2-1800",2,"혀","舌・べろ","名詞","hyeo"],["L2-1801",2,"현금","現金・キャッシュ","名詞","hyeongeum"],["L2-1802",2,"현재","現在","副詞・名詞","hyeonjae"],["L2-1803",2,"형제","兄弟","名詞","hyeongje"],["L2-1804",2,"호랑이","虎","名詞","horangi"],["L2-1805",2,"호수","湖","名詞","hosu"],["L2-1806",2,"혹시","若し・若しかしたら・万一","副詞","hoksi"],["L2-1807",2,"홍차","紅茶","名詞","hongcha"],["L2-1808",2,"화","怒り・憤り・腹立ち","名詞","hwa"],["L2-1809",2,"화가","画家・絵かき","名詞","hwaga"],["L2-1810",2,"화나다","腹が立つ・むかつく","動詞","hwanada"],["L2-1811",2,"화내다","怒る・腹が立つ","動詞","hwanaeda"],["L2-1812",2,"화려하다","派手だ","形容詞","hwaryeohada"],["L2-1813",2,"화장품","化粧品","名詞","hwajangpum"],["L2-1814",2,"환영","歓迎","名詞","hwanyeong"],["L2-1815",2,"환자","患者","名詞","hwanja"],["L2-1816",2,"환전","両替","名詞","hwanjeon"],["L2-1817",2,"회","回","依存名詞","hoe"],["L2-1818",2,"회색","灰色","名詞","hoesaek"],["L2-1819",2,"회원","会員","名詞","hoewon"],["L2-1820",2,"횡단보도","横断歩道","名詞","hoengdanbodo"],["L2-1821",2,"후배","後輩","名詞","hubae"],["L2-1822",2,"훌륭하다","素晴らしい・立派だ","形容詞","hullyunghada"],["L2-1823",2,"훨씬","遥かに","副詞","hwolssin"],["L2-1824",2,"휴게실","休憩室","名詞","hyugesil"],["L2-1825",2,"휴대폰","携帯電話・携帯・ケータイ","名詞","hyudaepon"],["L2-1826",2,"휴일","休日","名詞","hyuil"],["L2-1827",2,"휴지","ティッシュ・トイレットペーパー","名詞","hyuji"],["L2-1828",2,"휴지통","屑入れ・屑篭","名詞","hyujitong"],["L2-1829",2,"흐르다","流れる","動詞","heureuda"],["L2-1830",2,"흔들다","振る","動詞","heundeulda"],["L2-1831",2,"흘리다","こぼす","動詞","heullida"],["L2-1832",2,"희망","希望・望み","名詞","huimang"],["L2-1833",2,"흰색","白色","名詞","huinsaek"],["L2-1834",2,"힘","力・体力","名詞","him"]];
+const WORDS = WORD_ROWS.map(function (r) {
+  return { id: r[0], level: r[1], hangul: r[2], ja: r[3], pos: r[4], pron: r[5] };
+});
+const WORD_BY_ID = new Map(WORDS.map(function (w) { return [w.id, w]; }));
+
+/* Learning model:
+   stage 1: letter romanization -> assemble Hangul on the IME keyboard
+   stage 2: Hangul -> choose the Japanese meaning (4 choices)
+   stage 3: Japanese meaning -> write Hangul on the IME keyboard
+   3 cumulative correct answers at a stage advance to the next stage;
+   clearing stage 3 marks the word mastered, after which it returns only
+   occasionally as a labelled mastered-review question (stage 3 form).
+   Overrides: a just-staged-up word is re-asked at once at its new stage
+   (priority over a pending review batch); every time the attempted-word
+   count reaches the next multiple of 10, the next 5 questions are review
+   questions from already-attempted words.
+   Level 2 unlocks permanently once >60% of level-1 words have been
+   attempted at least 3 times each AND overall accuracy reaches 70%. */
+const CORRECT_TO_ADVANCE = 3;
+const REVIEW_EVERY_NEW_WORDS = 10;
+const REVIEW_BATCH_SIZE = 5;
+const UNLOCK_COVERAGE = 0.6;
+const UNLOCK_MIN_ATTEMPTS = 3;
+const UNLOCK_ACCURACY = 0.7;
+
+function countAttemptedWords(progress) {
+  let n = 0;
+  progress.forEach(function (p) { if (p.attempts > 0) n += 1; });
+  return n;
+}
+
+function summarize(progress, level2Unlocked, queue) {
+  const buckets = [1, 2].map(function (level) {
+    return { level, unattempted: 0, stage1: 0, stage2: 0, stage3: 0, mastered: 0 };
+  });
+  let attempts = 0, correct = 0, level1Covered = 0, level1Total = 0, level2Total = 0;
+  for (const word of WORDS) {
+    if (word.level === 1) level1Total += 1; else level2Total += 1;
+    const bucket = buckets[word.level - 1];
+    if (!bucket) continue;
+    const p = progress.get(word.id);
+    if (!p || p.attempts === 0) { bucket.unattempted += 1; continue; }
+    attempts += p.attempts;
+    correct += p.correct;
+    if (word.level === 1 && p.attempts >= UNLOCK_MIN_ATTEMPTS) level1Covered += 1;
+    if (p.mastered) bucket.mastered += 1;
+    else if (p.stage === 1) bucket.stage1 += 1;
+    else if (p.stage === 2) bucket.stage2 += 1;
+    else bucket.stage3 += 1;
+  }
+  const attemptedWords = countAttemptedWords(progress);
+  return {
+    level1Total, level2Total, level1Covered,
+    coverage: level1Total > 0 ? level1Covered / level1Total : 0,
+    attempts, correct,
+    accuracy: attempts > 0 ? correct / attempts : 0,
+    attemptedWords,
+    wordsUntilReview: Math.max(0, queue.nextThreshold - attemptedWords),
+    reviewRemaining: queue.reviewQueue.length,
+    level2Unlocked,
+    buckets
+  };
+}
+
+function questionType(p) {
+  if (!p) return 1;
+  if (p.mastered) return 3;
+  if (p.stage === 2) return 2;
+  if (p.stage === 3) return 3;
+  return 1;
+}
+
+function pickWord(progress, level2Unlocked, excludeWordId) {
+  const pool = WORDS.filter(function (w) { return w.level === 1 || level2Unlocked; });
+  let totalWeight = 0;
+  const weights = pool.map(function (w) {
+    const p = progress.get(w.id);
+    let weight;
+    if (!p || p.attempts === 0) weight = 3;
+    else if (p.mastered) weight = 0.5;
+    else weight = 4;
+    if (p && p.attempts > 0) {
+      const wrongRate = 1 - p.correct / p.attempts;
+      weight *= 1 + wrongRate;
+      weight /= 1 + p.attempts * 0.08;
+    }
+    if (w.id === excludeWordId) weight = 0;
+    totalWeight += weight;
+    return weight;
+  });
+  let roll = Math.random() * totalWeight;
+  for (let i = 0; i < pool.length; i += 1) {
+    roll -= weights[i] || 0;
+    if (roll <= 0) return pool[i];
+  }
+  return pool[pool.length - 1];
+}
+
+function pickReviewWords(progress, excludeIds) {
+  const candidates = WORDS.filter(function (w) {
+    const p = progress.get(w.id);
+    return p !== undefined && p.attempts > 0 && !excludeIds.has(w.id);
+  }).map(function (w) {
+    const p = progress.get(w.id);
+    const wrongRate = 1 - p.correct / p.attempts;
+    let weight = p.mastered ? 0.2 : 1;
+    weight *= 1 + wrongRate * 1.5;
+    if (p.lastCorrect === 0) weight *= 1.8;
+    else if (p.lastCorrect === null || p.lastCorrect === undefined) weight *= 1.1;
+    weight /= 1 + (p.attempts - 1) * 0.45;
+    return { id: w.id, weight };
+  });
+  const picked = [];
+  while (picked.length < REVIEW_BATCH_SIZE && candidates.length > 0) {
+    const total = candidates.reduce(function (sum, c) { return sum + c.weight; }, 0);
+    let roll = Math.random() * total;
+    let index = candidates.length - 1;
+    for (let i = 0; i < candidates.length; i += 1) {
+      roll -= candidates[i].weight || 0;
+      if (roll <= 0) { index = i; break; }
+    }
+    const chosen = candidates.splice(index, 1)[0];
+    if (chosen) picked.push(chosen.id);
+  }
+  return picked;
+}
+
+function shuffled(arr) {
+  const copy = arr.slice();
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = copy[i]; copy[i] = copy[j]; copy[j] = tmp;
+  }
+  return copy;
+}
+
+function makeChoices(word) {
+  const sameLevel = WORDS.filter(function (w) {
+    return w.level === word.level && w.id !== word.id && w.hangul !== word.hangul && w.ja !== word.ja;
+  });
+  const samePos = sameLevel.filter(function (w) { return w.pos === word.pos; });
+  const distractors = [];
+  const ordered = shuffled(samePos).concat(shuffled(sameLevel));
+  for (const cand of ordered) {
+    if (distractors.length >= 3) break;
+    if (distractors.indexOf(cand.ja) === -1) distractors.push(cand.ja);
+  }
+  return shuffled([word.ja].concat(distractors));
+}
+/* === PURE LOGIC END === */
+
+/* === Persistence (this browser's localStorage) === */
+const STORAGE_KEY = "hangeul-learning-v1";
+
+function defaultState() {
+  return {
+    progress: {}, // wordId -> {stage, correctInStage, attempts, correct, mastered, lastCorrect}
+    romajiLabels: true,
+    level2Unlocked: false,
+    nextThreshold: REVIEW_EVERY_NEW_WORDS,
+    reviewQueue: [],
+    pendingImmediate: null
+  };
+}
+
+function loadState() {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return defaultState();
+    const parsed = JSON.parse(raw);
+    const state = defaultState();
+    if (parsed && typeof parsed === "object") {
+      if (parsed.progress && typeof parsed.progress === "object") {
+        for (const id of Object.keys(parsed.progress)) {
+          if (!WORD_BY_ID.has(id)) continue;
+          const p = parsed.progress[id] || {};
+          state.progress[id] = {
+            stage: [1, 2, 3].indexOf(p.stage) >= 0 ? p.stage : 1,
+            correctInStage: Math.max(0, Math.min(CORRECT_TO_ADVANCE, p.correctInStage | 0)),
+            attempts: Math.max(0, p.attempts | 0),
+            correct: Math.max(0, p.correct | 0),
+            mastered: p.mastered ? 1 : 0,
+            lastCorrect: p.lastCorrect === 0 || p.lastCorrect === 1 ? p.lastCorrect : null
+          };
+        }
+      }
+      state.romajiLabels = parsed.romajiLabels !== false;
+      state.level2Unlocked = parsed.level2Unlocked === true;
+      if (Number.isFinite(parsed.nextThreshold)) state.nextThreshold = parsed.nextThreshold | 0;
+      if (Array.isArray(parsed.reviewQueue)) {
+        state.reviewQueue = parsed.reviewQueue.filter(function (id) {
+          return typeof id === "string" && WORD_BY_ID.has(id);
+        });
+      }
+      state.pendingImmediate =
+        typeof parsed.pendingImmediate === "string" && WORD_BY_ID.has(parsed.pendingImmediate)
+          ? parsed.pendingImmediate : null;
+    }
+    // Aim the review threshold at the next multiple of 10 above the current
+    // attempted count if it is stale, so past thresholds don't queue a backlog.
+    const attempted = countAttemptedWords(progressMap(state));
+    if (!Number.isFinite(state.nextThreshold) || state.nextThreshold <= attempted) {
+      state.nextThreshold = (Math.floor(attempted / REVIEW_EVERY_NEW_WORDS) + 1) * REVIEW_EVERY_NEW_WORDS;
+    }
+    return state;
+  } catch (e) {
+    return defaultState();
+  }
+}
+
+function saveState() {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (e) { /* storage unavailable (private mode etc.): keep playing in-memory */ }
+}
+
+function progressMap(s) {
+  return new Map(Object.entries(s.progress));
+}
+function queueOf(s) {
+  return { nextThreshold: s.nextThreshold, reviewQueue: s.reviewQueue, pendingImmediate: s.pendingImmediate };
+}
+function currentSummary() {
+  return summarize(progressMap(state), state.level2Unlocked, queueOf(state));
+}
+
+/* === Quiz engine (mirrors the original app's question/grading rules) === */
+function nextQuestion(excludeWordId) {
+  const progress = progressMap(state);
+  let word = null;
+  let kind = "normal";
+  if (state.pendingImmediate) {
+    const candidate = WORD_BY_ID.get(state.pendingImmediate);
+    if (candidate && !(progress.get(candidate.id) || {}).mastered) {
+      word = candidate;
+      kind = "immediate";
+    } else {
+      state.pendingImmediate = null;
+      saveState();
+    }
+  }
+  if (!word && state.reviewQueue.length > 0) {
+    word = WORD_BY_ID.get(state.reviewQueue[0]);
+    if (word) kind = "review";
+  }
+  if (!word) {
+    word = pickWord(progress, state.level2Unlocked, excludeWordId);
+    kind = "normal";
+  }
+  const p = progress.get(word.id);
+  const type = questionType(p);
+  return {
+    wordId: word.id,
+    level: word.level,
+    type,
+    kind,
+    isMastered: Boolean(p && p.mastered),
+    reviewPosition: kind === "review"
+      ? Math.min(REVIEW_BATCH_SIZE, Math.max(1, REVIEW_BATCH_SIZE - state.reviewQueue.length + 1))
+      : null,
+    reviewTotal: kind === "review" ? REVIEW_BATCH_SIZE : null,
+    pos: word.pos,
+    promptRomaji: type === 1 ? romanize(word.hangul) : null,
+    promptHangul: type === 2 ? word.hangul : null,
+    promptJa: type === 3 || type === 1 ? word.ja : null,
+    syllableCount: Array.from(word.hangul).length,
+    choices: type === 2 ? makeChoices(word) : null,
+    attempts: p ? p.attempts : 0,
+    correct: p ? p.correct : 0,
+    correctInStage: p ? p.correctInStage : 0,
+    correctToAdvance: CORRECT_TO_ADVANCE
+  };
+}
+
+function submitAnswer(wordId, answer) {
+  const word = WORD_BY_ID.get(wordId);
+  if (!word) throw new Error("単語が見つかりませんでした。");
+  const progress = progressMap(state);
+  const before = progress.get(word.id);
+  const attemptedBefore = countAttemptedWords(progress);
+  const answeredKind =
+    state.pendingImmediate === word.id ? "immediate"
+    : state.reviewQueue[0] === word.id ? "review"
+    : "normal";
+  const type = questionType(before);
+  const isCorrect = type === 2 ? answer === word.ja : answer.trim() === word.hangul;
+
+  const stageBefore = before ? before.stage : 1;
+  let stage = stageBefore;
+  let correctInStage = before ? before.correctInStage : 0;
+  let mastered = Boolean(before && before.mastered);
+  let justMastered = false;
+  if (isCorrect && !mastered) {
+    correctInStage += 1;
+    if (correctInStage >= CORRECT_TO_ADVANCE) {
+      if (stage >= 3) {
+        mastered = true;
+        justMastered = true;
+        correctInStage = CORRECT_TO_ADVANCE;
+      } else {
+        stage += 1;
+        correctInStage = 0;
+      }
+    }
+  }
+
+  const row = {
+    stage,
+    correctInStage,
+    attempts: (before ? before.attempts : 0) + 1,
+    correct: (before ? before.correct : 0) + (isCorrect ? 1 : 0),
+    mastered: mastered ? 1 : 0,
+    lastCorrect: isCorrect ? 1 : 0
+  };
+  state.progress[word.id] = row;
+  progress.set(word.id, row);
+
+  if (answeredKind === "immediate") state.pendingImmediate = null;
+  if (answeredKind === "review") state.reviewQueue.shift();
+  const stageAdvanced = isCorrect && !justMastered && stage > stageBefore;
+  if (stageAdvanced) state.pendingImmediate = word.id;
+
+  const wasNewWord = !before || before.attempts === 0;
+  const attemptedAfter = attemptedBefore + (wasNewWord ? 1 : 0);
+  let reviewQueued = false;
+  if (wasNewWord && attemptedAfter >= state.nextThreshold) {
+    const exclude = new Set([word.id]);
+    if (state.pendingImmediate) exclude.add(state.pendingImmediate);
+    const selected = pickReviewWords(progress, exclude);
+    state.reviewQueue.push.apply(state.reviewQueue, selected);
+    reviewQueued = selected.length > 0;
+    state.nextThreshold =
+      (Math.floor(attemptedAfter / REVIEW_EVERY_NEW_WORDS) + 1) * REVIEW_EVERY_NEW_WORDS;
+  }
+  const nextKind = state.pendingImmediate ? "immediate"
+    : state.reviewQueue.length > 0 ? "review" : "normal";
+
+  let justUnlocked = false;
+  let summary = summarize(progress, state.level2Unlocked, queueOf(state));
+  if (!state.level2Unlocked && summary.coverage > UNLOCK_COVERAGE && summary.accuracy >= UNLOCK_ACCURACY) {
+    state.level2Unlocked = true;
+    justUnlocked = true;
+    summary = Object.assign({}, summary, { level2Unlocked: true });
+  }
+  saveState();
+
+  return {
+    correct: isCorrect,
+    type,
+    word: {
+      hangul: word.hangul, ja: word.ja, pos: word.pos, level: word.level,
+      romaji: romanize(word.hangul), pron: word.pron
+    },
+    stageBefore,
+    stageAfter: stage,
+    correctInStage,
+    correctToAdvance: CORRECT_TO_ADVANCE,
+    mastered,
+    justMastered,
+    stageAdvanced,
+    answeredKind,
+    nextKind,
+    reviewQueued,
+    reviewRemaining: state.reviewQueue.length,
+    justUnlocked,
+    summary
+  };
+}
+
+function listWords(level, bucket, query, limit) {
+  const progress = progressMap(state);
+  const q = query.trim();
+  const filtered = WORDS.filter(function (w) {
+    if (level !== 0 && w.level !== level) return false;
+    if (q && w.hangul.indexOf(q) === -1 && w.ja.indexOf(q) === -1) return false;
+    const p = progress.get(w.id);
+    switch (bucket) {
+      case "all": return true;
+      case "unattempted": return !p || p.attempts === 0;
+      case "mastered": return Boolean(p && p.mastered);
+      case "stage1": return Boolean(p && !p.mastered && p.stage === 1);
+      case "stage2": return Boolean(p && !p.mastered && p.stage === 2);
+      case "stage3": return Boolean(p && !p.mastered && p.stage === 3);
+      default: return true;
+    }
+  });
+  return {
+    total: filtered.length,
+    correctToAdvance: CORRECT_TO_ADVANCE,
+    words: filtered.slice(0, limit).map(function (w) {
+      const p = progress.get(w.id);
+      return {
+        id: w.id, level: w.level, hangul: w.hangul, ja: w.ja, pos: w.pos,
+        romaji: romanize(w.hangul),
+        stage: p && p.attempts > 0 ? p.stage : 0,
+        mastered: Boolean(p && p.mastered),
+        attempts: p ? p.attempts : 0,
+        correct: p ? p.correct : 0,
+        correctInStage: p ? p.correctInStage : 0
+      };
+    })
+  };
+}
+
+function resetProgress() {
+  const romajiLabels = state.romajiLabels;
+  state = defaultState();
+  state.romajiLabels = romajiLabels;
+  saveState();
+}
+
+/* === UI === */
+const STAGE_LABEL = {
+  1: "ステージ1：ローマ字 → ハングル",
+  2: "ステージ2：ハングル → 意味",
+  3: "ステージ3：意味 → ハングル"
+};
+const STAGE_SHORT = {
+  1: "ローマ字 → ハングル",
+  2: "ハングル → 意味",
+  3: "意味 → ハングル"
+};
+
+let state = loadState();
+let tab = "study";
+let question = null;
+let feedback = null;
+let ime = EMPTY_IME;
+let chosen = null;
+let session = { answered: 0, correct: 0 };
+let lastWordId = null;
+let shiftOn = false;
+let wordsFilter = { level: 0, bucket: "all", query: "", pages: 1 };
+let resetConfirming = false;
+
+const screenEl = document.getElementById("screen");
+const tabsEl = document.getElementById("tabs");
+const errorEl = document.getElementById("error");
+const modalRoot = document.getElementById("modal-root");
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+function pct(x) { return (x * 100).toFixed(1) + "%"; }
+function showError(msg) {
+  if (msg) { errorEl.textContent = msg; errorEl.hidden = false; }
+  else { errorEl.hidden = true; errorEl.textContent = ""; }
+}
+
+function loadQuestion() {
+  try {
+    question = nextQuestion(lastWordId);
+    lastWordId = question.wordId;
+    feedback = null;
+    ime = EMPTY_IME;
+    chosen = null;
+    shiftOn = false;
+    showError(null);
+  } catch (e) {
+    showError("問題を読み込めませんでした。もう一度お試しください。");
+  }
+  render();
+}
+
+function doSubmit(answer) {
+  if (!question || feedback) return;
+  try {
+    feedback = submitAnswer(question.wordId, answer);
+    session = {
+      answered: session.answered + 1,
+      correct: session.correct + (feedback.correct ? 1 : 0)
+    };
+    showError(null);
+  } catch (e) {
+    showError("回答を記録できませんでした。もう一度お試しください。");
+  }
+  render();
+}
+
+function renderTabs() {
+  const tabs = [["study", "学習"], ["progress", "進捗"], ["words", "単語一覧"]];
+  tabsEl.innerHTML = tabs.map(function (t) {
+    return '<button type="button" class="tab-btn" data-tab="' + t[0] + '" aria-pressed="' +
+      (tab === t[0]) + '">' + t[1] + "</button>";
+  }).join("");
+  tabsEl.querySelectorAll("[data-tab]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      tab = btn.getAttribute("data-tab");
+      resetConfirming = false;
+      render();
+    });
+  });
+}
+
+function render() {
+  renderTabs();
+  if (tab === "study") renderStudy();
+  else if (tab === "progress") renderProgress();
+  else renderWords();
+}
+
+/* --- Keyboard --- */
+const KB_ROWS = [
+  [
+    { jamo: "ㅂ", shifted: "ㅃ", kind: "cho" }, { jamo: "ㅈ", shifted: "ㅉ", kind: "cho" },
+    { jamo: "ㄷ", shifted: "ㄸ", kind: "cho" }, { jamo: "ㄱ", shifted: "ㄲ", kind: "cho" },
+    { jamo: "ㅅ", shifted: "ㅆ", kind: "cho" }, { jamo: "ㅛ", kind: "jung" },
+    { jamo: "ㅕ", kind: "jung" }, { jamo: "ㅑ", kind: "jung" },
+    { jamo: "ㅐ", shifted: "ㅒ", kind: "jung" }, { jamo: "ㅔ", shifted: "ㅖ", kind: "jung" }
+  ],
+  [
+    { jamo: "ㅁ", kind: "cho" }, { jamo: "ㄴ", kind: "cho" }, { jamo: "ㅇ", kind: "cho" },
+    { jamo: "ㄹ", kind: "cho" }, { jamo: "ㅎ", kind: "cho" }, { jamo: "ㅗ", kind: "jung" },
+    { jamo: "ㅓ", kind: "jung" }, { jamo: "ㅏ", kind: "jung" }, { jamo: "ㅣ", kind: "jung" }
+  ],
+  [
+    { jamo: "ㅋ", kind: "cho" }, { jamo: "ㅌ", kind: "cho" }, { jamo: "ㅊ", kind: "cho" },
+    { jamo: "ㅍ", kind: "cho" }, { jamo: "ㅠ", kind: "jung" }, { jamo: "ㅜ", kind: "jung" },
+    { jamo: "ㅡ", kind: "jung" }
+  ]
+];
+
+function romajiLabel(jamo, kind) {
+  if (kind === "jung") {
+    const i = JUNG.indexOf(jamo);
+    return i >= 0 ? (JUNG_ROM[i] || "") : "";
+  }
+  if (jamo === "ㅇ") return "–/ng";
+  if (jamo === "ㄹ") return "r/l";
+  const i = CHO.indexOf(jamo);
+  return i >= 0 ? (CHO_ROM[i] || "") : "";
+}
+
+function keyboardHtml(disabled) {
+  const showRomaji = state.romajiLabels;
+  let html = '<div class="keyboard" aria-label="ハングルキーボード">';
+  KB_ROWS.forEach(function (row, ri) {
+    html += '<div class="kb-row">';
+    if (ri === 2) {
+      html += '<button type="button" class="kb-key wide' + (shiftOn ? " shift-on" : "") +
+        '" data-kb="shift" aria-label="シフト（濃音・ㅒ・ㅖ）" aria-pressed="' + shiftOn + '"' +
+        (disabled ? " disabled" : "") + '><span class="kb-icon">⇧</span>' +
+        (showRomaji ? '<span class="kb-rom font-romaji">shift</span>' : "") + "</button>";
+    }
+    if (ri === 1) html += '<div class="kb-spacer" aria-hidden="true"></div>';
+    row.forEach(function (key) {
+      const jamo = shiftOn && key.shifted ? key.shifted : key.jamo;
+      html += '<button type="button" class="kb-key" data-kb-jamo="' + esc(key.jamo) +
+        '" data-kb-shifted="' + esc(key.shifted || "") + '" data-kb-kind="' + key.kind +
+        '" aria-label="字母 ' + esc(jamo) + '"' + (disabled ? " disabled" : "") +
+        '><span class="kb-jamo font-hangul">' + esc(jamo) + "</span>" +
+        (showRomaji ? '<span class="kb-rom font-romaji">' + esc(romajiLabel(jamo, key.kind)) + "</span>" : "") +
+        "</button>";
+    });
+    if (ri === 1) html += '<div class="kb-spacer" aria-hidden="true"></div>';
+    if (ri === 2) {
+      html += '<button type="button" class="kb-key wide" data-kb="backspace" aria-label="一文字削除"' +
+        (disabled ? " disabled" : "") + '><span class="kb-icon">⌫</span>' +
+        (showRomaji ? '<span class="kb-rom font-romaji">del</span>' : "") + "</button>";
+    }
+    html += "</div>";
+  });
+  html += "</div>";
+  return html;
+}
+
+function bindKeyboard() {
+  screenEl.querySelectorAll("[data-kb-jamo]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const shifted = btn.getAttribute("data-kb-shifted");
+      const jamo = shiftOn && shifted ? shifted : btn.getAttribute("data-kb-jamo");
+      const kind = btn.getAttribute("data-kb-kind");
+      if (kind === "cho") {
+        const idx = CHO.indexOf(jamo);
+        if (idx >= 0) ime = imeInputConsonant(ime, idx);
+      } else {
+        const idx = JUNG.indexOf(jamo);
+        if (idx >= 0) ime = imeInputVowel(ime, idx);
+      }
+      shiftOn = false;
+      renderStudy();
+    });
+  });
+  const shiftBtn = screenEl.querySelector('[data-kb="shift"]');
+  if (shiftBtn) shiftBtn.addEventListener("click", function () { shiftOn = !shiftOn; renderStudy(); });
+  const bsBtn = screenEl.querySelector('[data-kb="backspace"]');
+  if (bsBtn) bsBtn.addEventListener("click", function () { ime = imeBackspace(ime); renderStudy(); });
+}
+
+/* --- Key sequence guide (shown after a wrong answer) --- */
+function tapRomaji(tap) { return romajiLabel(tap.jamo, tap.kind); }
+
+function keySequenceGuideHtml(word) {
+  const sequence = keySequence(word);
+  const spoken = sequence.map(function (s) {
+    return s.syllable + "は" + s.taps.map(function (t) {
+      return t.shift ? "シフト、" + t.key : t.key;
+    }).join("、");
+  }).join("。");
+  let html = '<div class="key-guide"><h3>キーボードで押す字母の順番</h3>' +
+    '<div class="key-seq" role="img" aria-label="押す順番：' + esc(spoken) + '">';
+  sequence.forEach(function (s) {
+    html += '<div class="syllable-keys" aria-hidden="true"><span class="syl font-hangul">' +
+      esc(s.syllable) + '</span><span class="taps">';
+    s.taps.forEach(function (tap, j) {
+      if (j > 0) html += '<span class="tap-arrow">→</span>';
+      html += '<span class="tap-key"><span class="tap-jamo font-hangul">' +
+        (tap.shift ? '<span class="tap-shift">⇧</span>' : "") + esc(tap.key) + "</span>" +
+        (state.romajiLabels
+          ? '<span class="tap-rom font-romaji">' + esc(tapRomaji(tap)) + "</span>" : "") +
+        "</span>";
+    });
+    html += "</span></div>";
+  });
+  html += '</div><p class="note">音節ごとに区切っています。⇧はシフトを押してからそのキーを押します（例：⇧ㄱ＝ㄲ）。複合母音・二重パッチムは、字母を続けて押すと組み合わさります。</p></div>';
+  return html;
+}
+
+/* --- Study screen --- */
+function renderStudy() {
+  const q = question;
+  const fb = feedback;
+  if (!q) {
+    screenEl.innerHTML = '<p class="dim" style="padding:4rem 0;text-align:center">問題を読み込んでいます…</p>';
+    return;
+  }
+  const summary = currentSummary();
+  const answerText = imeText(ime);
+  const composing = composingText(ime.composing);
+  const stageCount = fb ? fb.correctInStage : q.correctInStage;
+
+  let html = "<main>";
+  html += '<div class="meta-row">';
+  html += '<span class="chip">' + q.level + "級" + (q.isMastered ? "・習得済み" : "") + "</span>";
+  const kindLabel = q.kind === "review"
+    ? "復習 " + q.reviewPosition + "/" + q.reviewTotal + "：ステージ" + q.type + "（" + STAGE_SHORT[q.type] + "）"
+    : q.kind === "immediate"
+      ? "ステージアップ直後：" + STAGE_LABEL[q.type]
+      : q.isMastered
+        ? "習得済み復習：意味 → ハングル"
+        : STAGE_LABEL[q.type];
+  html += '<span class="chip' + (q.kind === "review" ? " review" : " accent") + '">' + esc(kindLabel) + "</span>";
+  if (!q.isMastered) {
+    html += '<span class="dots" aria-label="このステージの正解 ' + stageCount + " / " + q.correctToAdvance + '">';
+    for (let i = 0; i < q.correctToAdvance; i += 1) {
+      html += '<span class="dot' + (i < stageCount ? " on" : "") + '"></span>';
+    }
+    html += '<span class="count">' + stageCount + "/" + q.correctToAdvance + "</span></span>";
+  }
+  html += '<span class="session">今回 ' + session.correct + "/" + session.answered + " 正解</span>";
+  html += "</div>";
+
+  html += '<section class="card prompt-card">';
+  if (q.type === 1) {
+    html += '<p class="prompt-label">字母を組み立ててハングルにしてください</p>' +
+      '<p class="prompt-romaji font-romaji">' + esc(q.promptRomaji) + "</p>" +
+      '<p class="prompt-sub">' + esc(q.promptJa) + '<span class="pos">（' + esc(q.pos) + "）</span></p>";
+  } else if (q.type === 2) {
+    html += '<p class="prompt-label">この単語の意味はどれですか</p>' +
+      '<p class="prompt-hangul font-hangul">' + esc(q.promptHangul) + "</p>" +
+      '<p class="prompt-pos">' + esc(q.pos) + "</p>";
+  } else {
+    html += '<p class="prompt-label">' +
+      (q.isMastered && q.kind === "normal" ? "習得済みの復習です。" : "") +
+      "日本語の意味からハングルを書いてください</p>" +
+      '<p class="prompt-ja font-display">' + esc(q.promptJa) + "</p>" +
+      '<p class="prompt-pos">' + esc(q.pos) + "・" + q.syllableCount + "音節</p>";
+  }
+  html += "</section>";
+
+  if (q.type === 2) {
+    html += '<div class="choices">';
+    (q.choices || []).forEach(function (choice, i) {
+      const isChosen = chosen === choice;
+      const isAnswer = fb !== null && choice === fb.word.ja;
+      html += '<button type="button" class="choice' +
+        (fb && isAnswer ? " answer" : fb && isChosen ? " wrong" : "") +
+        '" data-choice="' + i + '" aria-label="選択肢 ' + esc(choice) + '"' +
+        (fb !== null ? " disabled" : "") + ">" + esc(choice) + "</button>";
+    });
+    html += "</div>";
+  } else {
+    html += '<div class="answer-box" aria-label="入力中の回答">';
+    if (answerText) {
+      html += '<span class="answer-text font-hangul">' + esc(ime.committed) +
+        (composing ? '<span class="composing">' + esc(composing) + "</span>" : "") + "</span>";
+    } else {
+      html += '<span class="answer-hint">下のキーボードで字母をタップ（' + q.syllableCount + "音節）</span>";
+    }
+    html += "</div>";
+    html += '<div class="kb-controls">' +
+      '<label class="romaji-toggle"><input type="checkbox" id="romaji-toggle"' +
+      (state.romajiLabels ? " checked" : "") + ">キーにローマ字を併記</label>" +
+      '<button type="button" class="clear-btn" id="clear-btn"' +
+      (fb !== null || answerText.length === 0 ? " disabled" : "") + ">クリア</button></div>";
+    html += keyboardHtml(fb !== null);
+  }
+
+  if (fb) {
+    html += '<section class="feedback' + (fb.correct ? " correct" : "") + '" aria-live="polite">';
+    html += '<p class="fb-head">' + (fb.correct ? "○ 正解" : "× 不正解") +
+      (fb.justMastered ? "　習得済みになりました" : "") +
+      (!fb.justMastered && fb.stageAfter > fb.stageBefore
+        ? "　ステージ" + fb.stageAfter + "へ進みました" : "") + "</p>";
+    html += '<p class="fb-word"><span class="fb-hangul font-hangul">' + esc(fb.word.hangul) +
+      '</span><span class="fb-romaji font-romaji">' + esc(fb.word.romaji) +
+      '</span><span class="fb-ja">' + esc(fb.word.ja) +
+      '</span><span class="fb-meta">' + fb.word.level + "級・" + esc(fb.word.pos) + "</span></p>";
+    html += '<p class="fb-pron">発音の目安：<span class="font-romaji">' + esc(fb.word.pron) +
+      "</span>（ローマ字表記は字母対応のため、パッチムや連音で実際の発音とずれることがあります）</p>";
+    if (!fb.correct) html += keySequenceGuideHtml(fb.word.hangul);
+    if (fb.nextKind === "immediate") {
+      html += '<p class="fb-next-note">次は同じ単語のステージ' + fb.stageAfter + "の問題を出します。" +
+        (fb.reviewRemaining > 0 ? "その後は復習の続き（残り" + fb.reviewRemaining + "問）に戻ります。" : "") + "</p>";
+    } else if (fb.reviewQueued) {
+      html += '<p class="fb-next-note">出題済み単語が' + fb.summary.attemptedWords +
+        "語になったので、次から復習" + fb.reviewRemaining +
+        "問です（既に出題した単語を現在のステージ形式で出します）。</p>";
+    } else if (fb.nextKind === "review") {
+      html += '<p class="fb-next-note">次も復習です（残り' + fb.reviewRemaining + "問）。</p>";
+    }
+    if (fb.justUnlocked) {
+      html += '<p class="fb-unlock">2級がアンロックされました。これからは2級の単語も出題されます。</p>';
+    }
+    html += '<button type="button" class="next-btn" id="next-btn">' +
+      (fb.nextKind === "immediate" ? "ステージ" + fb.stageAfter + "の問題へ"
+        : fb.reviewQueued ? "復習を始める"
+        : fb.nextKind === "review" ? "復習の続きへ"
+        : "次の問題") + "</button>";
+    html += "</section>";
+  } else if (q.type !== 2) {
+    html += '<button type="button" class="submit-btn" id="submit-btn"' +
+      (answerText.trim().length === 0 ? " disabled" : "") + ">回答する</button>";
+  }
+
+  html += '<div class="study-footer">';
+  if (summary.reviewRemaining === 0 && q.kind !== "immediate") {
+    html += "<p>次の復習5問まで：新しい単語あと" + summary.wordsUntilReview +
+      "語（出題済み" + summary.attemptedWords + "語）</p>";
+  }
+  if (!summary.level2Unlocked) {
+    html += "<p>2級アンロックまで：1級で3回以上出題 " + pct(summary.coverage) +
+      "（60%超）・正答率 " + (summary.attempts > 0 ? pct(summary.accuracy) : "—") + "（70%以上）</p>";
+  }
+  html += "</div></main>";
+  screenEl.innerHTML = html;
+
+  screenEl.querySelectorAll("[data-choice]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const choice = (question.choices || [])[Number(btn.getAttribute("data-choice"))];
+      if (choice === undefined) return;
+      chosen = choice;
+      doSubmit(choice);
+    });
+  });
+  const toggle = document.getElementById("romaji-toggle");
+  if (toggle) {
+    toggle.addEventListener("change", function () {
+      state.romajiLabels = toggle.checked;
+      saveState();
+      renderStudy();
+    });
+  }
+  const clearBtn = document.getElementById("clear-btn");
+  if (clearBtn) clearBtn.addEventListener("click", function () { ime = EMPTY_IME; renderStudy(); });
+  const submitBtn = document.getElementById("submit-btn");
+  if (submitBtn) submitBtn.addEventListener("click", function () { doSubmit(imeText(ime)); });
+  const nextBtn = document.getElementById("next-btn");
+  if (nextBtn) nextBtn.addEventListener("click", loadQuestion);
+  bindKeyboard();
+}
+
+/* --- Progress screen --- */
+function unlockBarHtml(label, value, target, targetLabel, met) {
+  return '<div class="unlock-bar"><div class="unlock-head"><span class="label">' + esc(label) +
+    '</span><span class="value' + (met ? " met" : "") + '">' + pct(value) + " / " + targetLabel +
+    (met ? " ✓" : "") + '</span></div><div class="bar-track"><div class="bar-fill" style="width:' +
+    Math.min(100, value * 100) + '%"></div><div class="bar-target" style="left:' +
+    (target * 100) + '%" aria-hidden="true"></div></div></div>';
+}
+
+function renderProgress() {
+  const s = currentSummary();
+  let html = '<main class="pb">';
+  html += '<section class="section-card"><h2 class="font-display">2級アンロック条件</h2>';
+  if (s.level2Unlocked) {
+    html += '<p class="accent-text">アンロック済みです。1級・2級の両方から出題されます。</p>';
+  } else {
+    html += '<p class="small dim">両方の条件を満たすと2級の単語が出題されるようになります（一度アンロックすると戻りません）。</p>';
+  }
+  html += unlockBarHtml(
+    "1級で3回以上出題された単語 " + s.level1Covered + " / " + s.level1Total + "語",
+    s.coverage, 0.6, "60%超", s.coverage > 0.6);
+  html += unlockBarHtml(
+    "全体の正答率 " + s.correct + " / " + s.attempts + "問",
+    s.accuracy, 0.7, "70%以上", s.attempts > 0 && s.accuracy >= 0.7);
+  html += '<p class="small dim">出題済み単語 ' + s.attemptedWords + "語。" +
+    (s.reviewRemaining > 0
+      ? "復習が残り" + s.reviewRemaining + "問あります。"
+      : "次の復習5問まで、新しい単語あと" + s.wordsUntilReview + "語です。") + "</p>";
+  html += "</section>";
+
+  s.buckets.forEach(function (b) {
+    const total = b.unattempted + b.stage1 + b.stage2 + b.stage3 + b.mastered;
+    html += '<section class="section-card"><h2 class="font-display">' + b.level + "級（全" + total + "語）" +
+      (b.level === 2 && !s.level2Unlocked ? '<span class="sub">未アンロック</span>' : "") + "</h2>";
+    html += '<div class="bucket-bar" role="img" aria-label="' + b.level + "級の内訳：習得済み" + b.mastered +
+      "語、ステージ3 " + b.stage3 + "語、ステージ2 " + b.stage2 + "語、ステージ1 " + b.stage1 +
+      "語、未出題" + b.unattempted + '語">' +
+      '<div class="seg-mastered" style="width:' + (b.mastered / total) * 100 + '%"></div>' +
+      '<div class="seg-stage3" style="width:' + (b.stage3 / total) * 100 + '%"></div>' +
+      '<div class="seg-stage2" style="width:' + (b.stage2 / total) * 100 + '%"></div>' +
+      '<div class="seg-stage1" style="width:' + (b.stage1 / total) * 100 + '%"></div></div>';
+    html += '<dl class="bucket-stats">' +
+      [["習得済み", b.mastered], ["ステージ3", b.stage3], ["ステージ2", b.stage2],
+       ["ステージ1", b.stage1], ["未出題", b.unattempted]].map(function (pair) {
+        return '<div class="bucket-stat"><dt>' + pair[0] + "</dt><dd>" + pair[1] + "</dd></div>";
+      }).join("") + "</dl></section>";
+  });
+
+  html += '<section class="section-card howto"><h2 class="font-display">学習の進み方</h2><ul>' +
+    "<li>単語ごとに3つのステージがあります。各ステージで累計3回正解すると次へ進みます。</li>" +
+    "<li>ステージ1：ローマ字（字母対応表記）からハングルを組み立てる</li>" +
+    "<li>ステージ2：ハングルを見て日本語の意味を4択で答える</li>" +
+    "<li>ステージ3：日本語の意味からハングルを書く。3回正解で「習得済み」となり、通常出題にもときどき習得済み復習として出題されます。</li>" +
+    "<li>出題済み単語が10語増えるたび（10語・20語・30語…に達するたび）に、その直後へ復習5問を挟みます。復習は既に出題した単語から、未習得のもの・出題回数の少ないもの・直近で間違えたものを優先して選び、各単語の現在のステージ形式で出題します。復習の回答も通常どおり出題回数・正答回数・ステージアップ判定に数えます。</li>" +
+    "<li>正解してステージが上がった単語は、次問で即座に同じ単語の次ステージ問題を出します（ステージ3を終えて習得済みになった場合は除きます）。復習の途中でステージアップした場合は、即出題の後に復習の続きへ戻ります。</li>" +
+    "<li>ローマ字は字母に一対一で対応する表記（音節をハイフンで区切ります）で、パッチムの発音変化や連音は反映しません。実際の発音の目安は回答後に表示します。</li>" +
+    "</ul>" +
+    '<h2 class="font-display mt">単語の出典</h2>' +
+    "<p>TOPIKには公式の単語リストがないため、韓国国立国語院「国際通用韓国語標準教育課程（국제 통용 한국어 표준 교육과정）」の語彙（1級735語・2級1,100語、公共ヌリ第1類型）をTOPIK I（1〜2級）対応の近似として収録しています。日本語訳は国立国語院「韓国語基礎辞典」日本語版の第一義に基づきます。</p>" +
+    '<h2 class="font-display mt">進捗の保存</h2>' +
+    "<p>進捗と設定は、このブラウザの中に保存されます。同じブラウザで開き直せば続きから学習できます。別の端末やブラウザには引き継がれず、ブラウザのデータを消すと初期化されます。</p>" +
+    "</section>";
+
+  html += '<section class="section-card"><h2 class="font-display">進捗のリセット</h2>' +
+    '<p class="small dim">すべての単語の出題・正解カウント、待機中の復習・即出題、2級アンロックを初期状態に戻します。</p>';
+  if (resetConfirming) {
+    html += '<div class="reset-confirm">' +
+      '<button type="button" class="reset-yes" id="reset-yes">本当にリセットする</button>' +
+      '<button type="button" class="reset-no" id="reset-no">やめる</button></div>';
+  } else {
+    html += '<button type="button" class="reset-btn" id="reset-btn">進捗をリセット</button>';
+  }
+  html += "</section></main>";
+  screenEl.innerHTML = html;
+
+  const resetBtn = document.getElementById("reset-btn");
+  if (resetBtn) resetBtn.addEventListener("click", function () { resetConfirming = true; renderProgress(); });
+  const resetNo = document.getElementById("reset-no");
+  if (resetNo) resetNo.addEventListener("click", function () { resetConfirming = false; renderProgress(); });
+  const resetYes = document.getElementById("reset-yes");
+  if (resetYes) resetYes.addEventListener("click", function () {
+    resetProgress();
+    resetConfirming = false;
+    session = { answered: 0, correct: 0 };
+    lastWordId = null;
+    tab = "study";
+    loadQuestion();
+  });
+}
+
+/* --- Words screen --- */
+const BUCKETS = [
+  ["all", "すべて"], ["unattempted", "未出題"], ["stage1", "ステージ1"],
+  ["stage2", "ステージ2"], ["stage3", "ステージ3"], ["mastered", "習得済み"]
+];
+
+function renderWords() {
+  const f = wordsFilter;
+  const result = listWords(f.level, f.bucket, f.query, f.pages * 100);
+  let html = '<main class="pb">';
+  html += '<div class="words-filters">';
+  [[0, "1級・2級"], [1, "1級"], [2, "2級"]].forEach(function (pair) {
+    html += '<button type="button" class="filter-btn" data-level="' + pair[0] +
+      '" aria-pressed="' + (f.level === pair[0]) + '">' + pair[1] + "</button>";
+  });
+  html += '<input type="search" class="search-input" id="words-search" value="' + esc(f.query) +
+    '" placeholder="ハングル・日本語で検索" aria-label="単語を検索" maxlength="50">';
+  html += "</div>";
+  html += '<div class="words-filters" style="padding-top:0">';
+  BUCKETS.forEach(function (pair) {
+    html += '<button type="button" class="filter-btn small" data-bucket="' + pair[0] +
+      '" aria-pressed="' + (f.bucket === pair[0]) + '">' + pair[1] + "</button>";
+  });
+  html += "</div>";
+  html += '<p class="words-count">' + result.total + "語</p>";
+  html += '<ul class="word-list">';
+  if (result.words.length === 0) {
+    html += '<li class="words-empty">条件に合う単語がありません。</li>';
+  }
+  result.words.forEach(function (w) {
+    const stageLabel = w.mastered ? "習得済み"
+      : w.stage === 0 ? "未出題"
+      : "ステージ" + w.stage + "（" + w.correctInStage + "/" + result.correctToAdvance + "）";
+    html += '<li class="word-row"><div class="word-hangul"><span class="h font-hangul">' + esc(w.hangul) +
+      '</span><span class="r font-romaji">' + esc(w.romaji) + '</span></div>' +
+      '<div class="word-main"><p class="ja">' + esc(w.ja) + '</p><p class="meta">' + w.level + "級・" + esc(w.pos) +
+      (w.attempts > 0 ? "・" + w.correct + "/" + w.attempts + "正解" : "") + "</p></div>" +
+      '<span class="stage-badge' + (w.mastered ? " mastered" : w.stage === 0 ? " unattempted" : "") +
+      '">' + stageLabel + "</span></li>";
+  });
+  html += "</ul>";
+  if (result.words.length < result.total) {
+    html += '<button type="button" class="more-btn" id="words-more">さらに表示（' +
+      result.words.length + " / " + result.total + "語）</button>";
+  }
+  html += "</main>";
+  screenEl.innerHTML = html;
+
+  screenEl.querySelectorAll("[data-level]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      wordsFilter.level = Number(btn.getAttribute("data-level"));
+      wordsFilter.pages = 1;
+      renderWords();
+    });
+  });
+  screenEl.querySelectorAll("[data-bucket]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      wordsFilter.bucket = btn.getAttribute("data-bucket");
+      wordsFilter.pages = 1;
+      renderWords();
+    });
+  });
+  const search = document.getElementById("words-search");
+  if (search) {
+    search.addEventListener("input", function () {
+      wordsFilter.query = search.value;
+      wordsFilter.pages = 1;
+      const pos = search.selectionStart;
+      renderWords();
+      const next = document.getElementById("words-search");
+      if (next) {
+        next.focus();
+        try { next.setSelectionRange(pos, pos); } catch (e) { /* search inputs may reject */ }
+      }
+    });
+  }
+  const more = document.getElementById("words-more");
+  if (more) more.addEventListener("click", function () { wordsFilter.pages += 1; renderWords(); });
+}
+
+/* --- Banjulpyo (反切表) --- */
+const BASIC_VOWELS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 13, 17, 18, 19, 20];
+const COMPOUND_VOWELS = [9, 10, 11, 14, 15, 16];
+
+function banjulGridHtml(vowels) {
+  let html = '<table class="banjul"><thead><tr><th class="corner">子音＼母音</th>';
+  vowels.forEach(function (v) {
+    html += '<th><span class="jamo font-hangul">' + JUNG[v] +
+      '</span><span class="rom font-romaji">' + JUNG_ROM[v] + "</span></th>";
+  });
+  html += "</tr></thead><tbody>";
+  CHO.forEach(function (cho, ci) {
+    html += '<tr><th><span class="jamo font-hangul">' + cho +
+      '</span><span class="rom font-romaji">' +
+      (cho === "ㅇ" ? "–/ng" : cho === "ㄹ" ? "r/l" : CHO_ROM[ci]) + "</span></th>";
+    vowels.forEach(function (v) {
+      html += '<td><span class="syl font-hangul">' + composeSyllable(ci, v, 0) +
+        '</span><span class="rom font-romaji">' + CHO_ROM[ci] + JUNG_ROM[v] + "</span></td>";
+    });
+    html += "</tr>";
+  });
+  html += "</tbody></table>";
+  return html;
+}
+
+function openBanjulpyo() {
+  modalRoot.innerHTML =
+    '<div class="modal-backdrop" id="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="反切表">' +
+    '<div class="modal-head"><h2 class="font-display">反切表 <span class="kr font-hangul">반절표</span></h2>' +
+    '<button type="button" class="modal-close" id="modal-close" aria-label="反切表を閉じる">閉じる</button></div>' +
+    '<p class="desc">子音（初声）と母音（中声）の組み合わせです。ローマ字は字母対応の表記で、実際の発音とはずれる場合があります。パッチム（終声）は音節の末尾に子音を付けます（例：한 = ㅎ+ㅏ+ㄴ = han）。</p>' +
+    '<div class="table-scroll">' + banjulGridHtml(BASIC_VOWELS) + "</div>" +
+    '<h3 class="font-display">複合母音</h3>' +
+    '<p class="desc">ㅗ・ㅜ・ㅡに他の母音を続けて入力します（例：ㅗ+ㅏ=ㅘ）。</p>' +
+    '<div class="table-scroll">' + banjulGridHtml(COMPOUND_VOWELS) + "</div>" +
+    "</div></div>";
+  const backdrop = document.getElementById("modal-backdrop");
+  backdrop.addEventListener("click", function (e) {
+    if (e.target === backdrop) closeBanjulpyo();
+  });
+  document.getElementById("modal-close").addEventListener("click", closeBanjulpyo);
+}
+function closeBanjulpyo() { modalRoot.innerHTML = ""; }
+
+document.getElementById("open-banjul").addEventListener("click", openBanjulpyo);
+document.addEventListener("keydown", function (e) {
+  if (e.key === "Escape") closeBanjulpyo();
+});
+
+loadQuestion();
+</script>
+</body>
+</html>
