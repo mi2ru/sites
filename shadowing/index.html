@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>シャドーイング・セルフチェック</title>
-<meta name="description" content="テキストを声に出して読み、音声認識の文字起こしと原文の差異をハイライト表示するシャドーイング練習ツール">
+<title>音読チェックツール</title>
+<meta name="description" content="テキストを声に出して読み、音声認識の文字起こしと原文の差異を確認する音読練習ツール">
 <style>
   :root { color-scheme: light dark; }
   * { box-sizing: border-box; }
@@ -47,6 +47,9 @@
   .tok-miss  { background: rgba(220, 60, 50, 0.28); border-radius: 3px; padding: 0 1px; }
   .tok-extra { background: rgba(60, 120, 220, 0.30); border-radius: 3px; padding: 0 1px; }
   .legend { font-size: 0.88rem; margin-top: 6px; }
+  .pair { margin-bottom: 1.1em; }
+  .pair .label { font-size: 0.78rem; opacity: 0.6; margin-right: 0.5em; }
+  .pair .rec-line { opacity: 0.92; }
   #score { font-weight: 700; font-size: 1.05rem; }
   .note { font-size: 0.85rem; opacity: 0.75; }
   .warn {
@@ -56,8 +59,8 @@
 </style>
 </head>
 <body>
-<h1>シャドーイング・セルフチェック</h1>
-<div class="sub">テキストを声に出して読み、音声認識の文字起こしと原文の差異を確認する練習ツールです。録音データは保存されません。</div>
+<h1>音読チェックツール</h1>
+<div class="sub">テキストを声に出して読み（reading aloud）、音声認識の文字起こしと原文の差異を確認する練習ツールです。録音データは保存されません。</div>
 
 <div id="unsupported" class="warn">
   このブラウザでは音声認識（Web Speech API）が利用できません。Chrome、Edge、Safari（iOS 14.5以降）でお試しください。
@@ -460,7 +463,13 @@ function normalize(tok) {
 
 function evaluate() {
   const lang = langEl.value;
-  const srcTokens = tokenize(confirmedText || sourceEl.value, lang);
+  const srcText = confirmedText || sourceEl.value;
+  // 原文を文に分け、文ごとに原文／認識文のペアで表示する
+  const sentences = srcText.split(/(?<=[.!?…。！？])\s+|\n+/).map(s => s.trim()).filter(Boolean);
+  const srcTokens = [], srcSent = [];
+  sentences.forEach((sent, si) => {
+    tokenize(sent, lang).forEach(tok => { srcTokens.push(tok); srcSent.push(si); });
+  });
   const recTokens = tokenize(finalText, lang);
   if (!recTokens.length) {
     setStatus("認識結果が空のため評価できませんでした。マイクと音声入力の設定を確認してください。");
@@ -475,28 +484,58 @@ function evaluate() {
     for (let j = m - 1; j >= 0; j--)
       dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
 
+  // 文ごとに、原文側（一致／脱落）と認識側（一致／余分）のトークンを振り分ける
+  const pairs = sentences.map(() => ({ src: [], rec: [] }));
+  let i = 0, j = 0, matched = 0;
+  const curSent = () => (i < n ? srcSent[i] : sentences.length - 1);
+  while (i < n && j < m) {
+    if (a[i] === b[j]) {
+      pairs[srcSent[i]].src.push({ text: srcTokens[i], cls: "" });
+      pairs[srcSent[i]].rec.push({ text: recTokens[j], cls: "" });
+      matched++; i++; j++;
+    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+      pairs[srcSent[i]].src.push({ text: srcTokens[i], cls: "tok-miss" });
+      i++;
+    } else {
+      pairs[curSent()].rec.push({ text: recTokens[j], cls: "tok-extra" });
+      j++;
+    }
+  }
+  while (i < n) { pairs[srcSent[i]].src.push({ text: srcTokens[i], cls: "tok-miss" }); i++; }
+  while (j < m) { pairs[curSent()].rec.push({ text: recTokens[j], cls: "tok-extra" }); j++; }
+
+  const joiner = /^(ja|zh)/.test(lang) ? "" : " ";
   const diffEl = $("diff");
   diffEl.textContent = "";
-  const joiner = /^(ja|zh)/.test(lang) ? "" : " ";
-  let i = 0, j = 0, matched = 0;
-  const append = (text, cls) => {
-    if (diffEl.childNodes.length && joiner) diffEl.append(document.createTextNode(joiner));
-    if (cls) {
-      const span = document.createElement("span");
-      span.className = cls;
-      span.textContent = text;
-      diffEl.append(span);
-    } else {
-      diffEl.append(document.createTextNode(text));
-    }
+  const renderLine = (label, tokens, cls) => {
+    const line = document.createElement("div");
+    if (cls) line.className = cls;
+    const lab = document.createElement("span");
+    lab.className = "label";
+    lab.textContent = label;
+    line.append(lab);
+    tokens.forEach((tok, k) => {
+      if (k && joiner) line.append(document.createTextNode(joiner));
+      if (tok.cls) {
+        const span = document.createElement("span");
+        span.className = tok.cls;
+        span.textContent = tok.text;
+        line.append(span);
+      } else {
+        line.append(document.createTextNode(tok.text));
+      }
+    });
+    if (!tokens.length) line.append(document.createTextNode("（なし）"));
+    return line;
   };
-  while (i < n && j < m) {
-    if (a[i] === b[j]) { append(srcTokens[i]); matched++; i++; j++; }
-    else if (dp[i + 1][j] >= dp[i][j + 1]) { append(srcTokens[i], "tok-miss"); i++; }
-    else { append(recTokens[j], "tok-extra"); j++; }
-  }
-  while (i < n) { append(srcTokens[i], "tok-miss"); i++; }
-  while (j < m) { append(recTokens[j], "tok-extra"); j++; }
+  pairs.forEach(pair => {
+    if (!pair.src.length && !pair.rec.length) return;
+    const block = document.createElement("div");
+    block.className = "pair";
+    block.append(renderLine("原文", pair.src, ""));
+    block.append(renderLine("認識", pair.rec, "rec-line"));
+    diffEl.append(block);
+  });
 
   const rate = n ? Math.round(matched / n * 100) : 0;
   $("score").textContent =
