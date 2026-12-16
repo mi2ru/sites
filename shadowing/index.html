@@ -289,6 +289,7 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let recog = null, running = false, finalText = "", restartTimer = null;
 let abortCount = 0, lastStartAt = 0;
 let lastResultAt = 0, watchdogTimer = null;
+let interimText = "", pendingEvaluate = false;
 
 if (!SR) {
   $("unsupported").style.display = "block";
@@ -332,6 +333,7 @@ function startRecognition() {
       if (r.isFinal) finalText += r[0].transcript;
       else interim += r[0].transcript;
     }
+    interimText = interim;
     renderTranscript(interim);
   };
   recog.onerror = (e) => {
@@ -362,6 +364,7 @@ function startRecognition() {
   };
   recog.onend = () => {
     log("認識終了イベント (running=" + running + ")");
+    if (pendingEvaluate) { finishStop(); return; }
     // iOS Safari等で勝手に止まる場合に備え、実行中なら新しいインスタンスで再開する
     if (running) {
       restartTimer = setTimeout(() => { if (running) startRecognition(); }, 250);
@@ -380,6 +383,7 @@ $("startBtn").addEventListener("click", () => {
   if (!currentText()) { setStatus("先に原文を入力してください"); return; }
   if (speaking) stopSpeaking();
   finalText = "";
+  interimText = "";
   abortCount = 0;
   renderTranscript("");
   $("resultSection").hidden = true;
@@ -400,15 +404,30 @@ $("startBtn").addEventListener("click", () => {
   }, 1000);
 });
 
+function finishStop() {
+  if (!pendingEvaluate) return;
+  pendingEvaluate = false;
+  // 確定しなかった末尾の途中経過も評価に含める
+  if (interimText) {
+    log("未確定の途中経過を評価に追加: " + interimText);
+    finalText += interimText;
+    interimText = "";
+  }
+  setStatus("認識を終了しました");
+  renderTranscript("");
+  evaluate();
+}
+
 $("stopBtn").addEventListener("click", () => {
   running = false;
   clearTimeout(restartTimer);
   clearInterval(watchdogTimer);
-  if (recog) { try { recog.stop(); } catch {} }
   updateButtons();
-  setStatus("認識を終了しました");
-  renderTranscript("");
-  evaluate();
+  setStatus("認識を終了しています…");
+  pendingEvaluate = true;
+  if (recog) { try { recog.stop(); } catch {} }
+  // 終了イベントが来ない場合の保険
+  setTimeout(finishStop, 1500);
 });
 
 // ---------- 評価（差分ハイライト） ----------
