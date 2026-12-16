@@ -400,14 +400,14 @@ $("startBtn").addEventListener("click", () => {
   clearInterval(watchdogTimer);
   watchdogTimer = setInterval(() => {
     if (!running) return;
-    // 音声が10秒途絶えたら、読み終わりとみなして自動で終了・評価する
-    if (lastSpeechAt && Date.now() - lastSpeechAt > 10000 && (finalText || interimText)) {
-      log("音声が10秒途絶えたため自動終了して評価");
+    // 音声が5秒途絶えたら、読み終わりとみなして自動で終了・評価する
+    if (lastSpeechAt && Date.now() - lastSpeechAt > 5000 && (finalText || interimText)) {
+      log("音声が5秒途絶えたため自動終了して評価");
       stopAndEvaluate();
       return;
     }
-    if (Date.now() - lastResultAt > 5000) {
-      log("結果が5秒途絶えたため認識を再起動");
+    if (Date.now() - lastResultAt > 4000) {
+      log("結果が4秒途絶えたため認識を再起動");
       lastResultAt = Date.now();
       if (recog) { try { recog.stop(); } catch {} }
     }
