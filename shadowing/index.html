@@ -287,6 +287,7 @@ $("speakBtn").addEventListener("click", () => {
 // ---------- 音声認識 ----------
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let recog = null, running = false, finalText = "", restartTimer = null;
+let abortCount = 0, lastStartAt = 0;
 
 if (!SR) {
   $("unsupported").style.display = "block";
@@ -318,10 +319,11 @@ function startRecognition() {
   recog.lang = langEl.value;
   recog.continuous = true;
   recog.interimResults = true;
-  recog.onstart = () => log("認識開始イベント (lang=" + recog.lang + ")");
+  recog.onstart = () => { lastStartAt = Date.now(); log("認識開始イベント (lang=" + recog.lang + ")"); };
   recog.onaudiostart = () => log("マイク入力開始");
   recog.onspeechstart = () => log("音声を検出");
   recog.onresult = (e) => {
+    abortCount = 0;
     let interim = "";
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const r = e.results[i];
@@ -332,6 +334,16 @@ function startRecognition() {
   };
   recog.onerror = (e) => {
     log("認識エラー: " + e.error);
+    if (e.error === "aborted" && Date.now() - lastStartAt < 1500) {
+      abortCount++;
+      if (abortCount >= 3) {
+        running = false;
+        updateButtons();
+        setStatus("音声認識が開始直後に中断されています。このブラウザでは認識が使えない可能性があります。Safariで開いてお試しください。");
+        log("即時中断が続いたため自動再開を停止");
+      }
+      return;
+    }
     if (e.error === "no-speech" || e.error === "aborted") return;
     if (e.error === "not-allowed" || e.error === "service-not-allowed") {
       running = false;
@@ -365,6 +377,7 @@ $("startBtn").addEventListener("click", () => {
   if (!currentText()) { setStatus("先に原文を入力してください"); return; }
   if (speaking) stopSpeaking();
   finalText = "";
+  abortCount = 0;
   renderTranscript("");
   $("resultSection").hidden = true;
   running = true;
