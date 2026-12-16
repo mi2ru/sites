@@ -66,9 +66,12 @@
 <section>
   <h2>1. 原文</h2>
   <textarea id="source" placeholder="ここに練習したいテキストを貼り付けるか、テキストファイル（.txt / .md / 字幕 .srt / .vtt）をドラッグ＆ドロップしてください"></textarea>
+  <div id="sourceBlock" class="panel" hidden style="max-height:12em;overflow:auto"></div>
   <div class="row">
     <button id="fileBtn" type="button">ファイルを開く</button>
     <input id="fileInput" type="file" accept=".txt,.md,.srt,.vtt,text/plain" hidden>
+    <button id="confirmBtn" type="button" class="primary">原文を確定</button>
+    <button id="editBtn" type="button" hidden>原文を編集</button>
     <span id="fileName" class="note"></span>
   </div>
 </section>
@@ -164,7 +167,11 @@ async function loadFile(file) {
   }
   if (/\.(srt|vtt)$/i.test(file.name)) text = extractSubtitles(text);
   sourceEl.value = text.trim();
-  $("fileName").textContent = file.name + " を読み込みました";
+  $("sourceBlock").hidden = true;
+  sourceEl.hidden = false;
+  $("confirmBtn").hidden = false;
+  $("editBtn").hidden = true;
+  $("fileName").textContent = file.name + " を読み込みました。「原文を確定」を押してください";
 }
 
 function extractSubtitles(text) {
@@ -183,18 +190,80 @@ function extractSubtitles(text) {
     .join("\n");
 }
 
-// ---------- お手本読み上げ ----------
-let speaking = false;
-$("speakBtn").addEventListener("click", () => {
-  if (speaking) { speechSynthesis.cancel(); return; }
+// ---------- 原文の確定 ----------
+let confirmedText = "";
+function confirmSource() {
   const text = sourceEl.value.trim();
-  if (!text) { setStatus("原文が空です"); return; }
-  const u = new SpeechSynthesisUtterance(text);
+  if (!text) { setStatus("原文が空です"); return false; }
+  confirmedText = text;
+  $("sourceBlock").textContent = text;
+  $("sourceBlock").hidden = false;
+  sourceEl.hidden = true;
+  $("confirmBtn").hidden = true;
+  $("editBtn").hidden = false;
+  setStatus("原文を確定しました（" + text.length + "文字）");
+  return true;
+}
+$("confirmBtn").addEventListener("click", confirmSource);
+$("editBtn").addEventListener("click", () => {
+  $("sourceBlock").hidden = true;
+  sourceEl.hidden = false;
+  $("confirmBtn").hidden = false;
+  $("editBtn").hidden = true;
+});
+function currentText() {
+  // 未確定のまま開始・読み上げした場合は自動で確定する
+  if ($("sourceBlock").hidden) return confirmSource() ? confirmedText : "";
+  return confirmedText;
+}
+
+// ---------- お手本読み上げ ----------
+let speaking = false, speakQueue = [], speakIndex = 0;
+function pickVoice(lang) {
+  const voices = speechSynthesis.getVoices();
+  return voices.find(v => v.lang === lang) ||
+         voices.find(v => v.lang && v.lang.startsWith(lang.split("-")[0])) || null;
+}
+if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => {};
+function stopSpeaking() {
+  speaking = false;
+  speakQueue = [];
+  speechSynthesis.cancel();
+  $("speakBtn").textContent = "お手本を読み上げ";
+}
+function speakNext() {
+  if (!speaking) return;
+  if (speakIndex >= speakQueue.length) {
+    stopSpeaking();
+    setStatus("読み上げが終わりました");
+    return;
+  }
+  const u = new SpeechSynthesisUtterance(speakQueue[speakIndex]);
   u.lang = langEl.value;
-  u.onend = u.onerror = () => { speaking = false; $("speakBtn").textContent = "お手本を読み上げ"; };
+  const voice = pickVoice(langEl.value);
+  if (voice) u.voice = voice;
+  setStatus("読み上げ中… " + (speakIndex + 1) + " / " + speakQueue.length + " 文");
+  u.onend = () => { speakIndex++; speakNext(); };
+  u.onerror = (e) => {
+    if (e.error === "canceled" || e.error === "interrupted") return;
+    speakIndex++; speakNext();
+  };
+  speechSynthesis.speak(u);
+}
+$("speakBtn").addEventListener("click", () => {
+  if (speaking) { stopSpeaking(); setStatus("読み上げを停止しました"); return; }
+  const text = currentText();
+  if (!text) return;
+  if (!pickVoice(langEl.value)) {
+    setStatus("この端末に選択言語の読み上げ音声が見つかりません。端末の設定で音声を追加するか、別の言語をお試しください。");
+    return;
+  }
+  // iOSでは長文を一度に読ませると失敗するため、文ごとに分割して順に読む
+  speakQueue = text.split(/(?<=[.!?…。！？])\s+|\n+/).map(s => s.trim()).filter(Boolean);
+  speakIndex = 0;
   speaking = true;
   $("speakBtn").textContent = "読み上げを停止";
-  speechSynthesis.speak(u);
+  speakNext();
 });
 
 // ---------- 音声認識 ----------
@@ -270,7 +339,8 @@ function updateButtons() {
 }
 
 $("startBtn").addEventListener("click", () => {
-  if (!sourceEl.value.trim()) { setStatus("先に原文を入力してください"); return; }
+  if (!currentText()) { setStatus("先に原文を入力してください"); return; }
+  if (speaking) stopSpeaking();
   finalText = "";
   renderTranscript("");
   $("resultSection").hidden = true;
@@ -309,8 +379,12 @@ function normalize(tok) {
 
 function evaluate() {
   const lang = langEl.value;
-  const srcTokens = tokenize(sourceEl.value, lang);
+  const srcTokens = tokenize(confirmedText || sourceEl.value, lang);
   const recTokens = tokenize(finalText, lang);
+  if (!recTokens.length) {
+    setStatus("認識結果が空のため評価できませんでした。マイクと音声入力の設定を確認してください。");
+    return;
+  }
   const a = srcTokens.map(normalize), b = recTokens.map(normalize);
 
   // LCSによるアラインメント
