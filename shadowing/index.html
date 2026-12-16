@@ -288,6 +288,7 @@ $("speakBtn").addEventListener("click", () => {
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let recog = null, running = false, finalText = "", restartTimer = null;
 let abortCount = 0, lastStartAt = 0;
+let lastResultAt = 0, watchdogTimer = null;
 
 if (!SR) {
   $("unsupported").style.display = "block";
@@ -321,9 +322,10 @@ function startRecognition() {
   recog.interimResults = true;
   recog.onstart = () => { lastStartAt = Date.now(); log("認識開始イベント (lang=" + recog.lang + ")"); };
   recog.onaudiostart = () => log("マイク入力開始");
-  recog.onspeechstart = () => log("音声を検出");
+  recog.onspeechstart = () => { lastResultAt = Date.now(); log("音声を検出"); };
   recog.onresult = (e) => {
     abortCount = 0;
+    lastResultAt = Date.now();
     let interim = "";
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const r = e.results[i];
@@ -338,6 +340,7 @@ function startRecognition() {
       abortCount++;
       if (abortCount >= 3) {
         running = false;
+        clearInterval(watchdogTimer);
         updateButtons();
         setStatus("音声認識が開始直後に中断されています。このブラウザでは認識が使えない可能性があります。Safariで開いてお試しください。");
         log("即時中断が続いたため自動再開を停止");
@@ -359,9 +362,9 @@ function startRecognition() {
   };
   recog.onend = () => {
     log("認識終了イベント (running=" + running + ")");
-    // iOS Safari等で勝手に止まる場合に備え、実行中なら再開する
+    // iOS Safari等で勝手に止まる場合に備え、実行中なら新しいインスタンスで再開する
     if (running) {
-      restartTimer = setTimeout(() => { if (running) { try { recog.start(); } catch {} } }, 250);
+      restartTimer = setTimeout(() => { if (running) startRecognition(); }, 250);
     }
   };
   try { recog.start(); } catch {}
@@ -383,12 +386,24 @@ $("startBtn").addEventListener("click", () => {
   running = true;
   updateButtons();
   setStatus("認識中… テキストを声に出して読んでください", true);
+  lastResultAt = Date.now();
   startRecognition();
+  // iOS Safariでは間が空くとセッションが生きていても結果が来なくなることがあるため、
+  // 一定時間結果がなければ認識を再起動する
+  clearInterval(watchdogTimer);
+  watchdogTimer = setInterval(() => {
+    if (running && Date.now() - lastResultAt > 5000) {
+      log("結果が5秒途絶えたため認識を再起動");
+      lastResultAt = Date.now();
+      if (recog) { try { recog.stop(); } catch {} }
+    }
+  }, 1000);
 });
 
 $("stopBtn").addEventListener("click", () => {
   running = false;
   clearTimeout(restartTimer);
+  clearInterval(watchdogTimer);
   if (recog) { try { recog.stop(); } catch {} }
   updateButtons();
   setStatus("認識を終了しました");
