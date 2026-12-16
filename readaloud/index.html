@@ -132,27 +132,30 @@
   </p>
 </section>
 
+
+<section>
+  <h2>使い方</h2>
+  <ol style="padding-left:1.4em;margin:0.4em 0">
+    <li>原文を貼り付けるか、テキストファイル（.txt / .md / 字幕 .srt / .vtt）を開きます。</li>
+    <li>言語を選んで「原文を確定」を押します。</li>
+    <li>「お手本を読み上げ」で発音を確認できます（もう一度押すと停止）。</li>
+    <li>「認識を開始」を押して、原文を声に出して読みます。文字起こしがリアルタイムに表示されます。</li>
+    <li>読み終わって<strong>5秒間音声が途絶えると、自動で終了して評価</strong>が始まります。「停止して評価」ボタンでも終了できます。途中で詰まっても、5秒以内に読み再開すれば続きが認識されます。</li>
+    <li>評価では文ごとに原文と認識結果が並び、認識されなかった語句は赤、原文にない語句は青で表示されます。</li>
+  </ol>
+  <p class="note">iPhoneではSafariで開いてください（Braveなど他のブラウザでは音声認識が動作しない場合があります）。読み上げの音が出ない場合は、消音スイッチと音量を確認してください。</p>
+</section>
+
 <p class="note">
   音声はブラウザ経由でApple（Safari）またはGoogle（Chrome）のサーバーで処理されます。このページ自体は音声やテキストを保存・送信しません。
   対応言語はブラウザと端末の設定に依存します。
 </p>
 
-<section>
-  <h2>診断ログ</h2>
-  <div id="debug" class="panel" style="font-family:monospace;font-size:0.8rem;max-height:10em;overflow:auto"></div>
-</section>
 
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
-function log(msg) {
-  const el = $("debug");
-  if (!el) return;
-  const time = new Date().toLocaleTimeString("ja-JP");
-  el.textContent += "[" + time + "] " + msg + "\n";
-  el.scrollTop = el.scrollHeight;
-}
-window.addEventListener("error", (e) => log("JSエラー: " + e.message));
+function log(msg) {}
 const sourceEl = $("source"), langEl = $("lang"), statusEl = $("status");
 const transcriptEl = $("transcript");
 
@@ -240,7 +243,6 @@ function pickVoice(lang) {
   return voices.find(v => v.lang === lang) ||
          voices.find(v => v.lang && v.lang.startsWith(lang.split("-")[0])) || null;
 }
-if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => {};
 function stopSpeaking() {
   speaking = false;
   speakQueue = [];
@@ -544,21 +546,6 @@ function evaluate() {
   $("resultSection").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-// ---------- 初期診断 ----------
-log("UA: " + navigator.userAgent);
-log("音声認識API: " + (SR ? "あり" : "なし") + " / 読み上げAPI: " + (window.speechSynthesis ? "あり" : "なし"));
-function logVoices() {
-  if (!window.speechSynthesis) return;
-  const voices = speechSynthesis.getVoices();
-  const match = voices.filter(v => v.lang && v.lang.startsWith(langEl.value.split("-")[0]));
-  log("読み上げ音声: 全" + voices.length + "件、選択言語(" + langEl.value + ")一致 " + match.length + "件" +
-      (match.length ? " [" + match.map(v => v.name).join(", ") + "]" : ""));
-}
-if (window.speechSynthesis) {
-  speechSynthesis.onvoiceschanged = logVoices;
-  logVoices();
-}
-langEl.addEventListener("change", logVoices);
 </script>
 </body>
 </html>
