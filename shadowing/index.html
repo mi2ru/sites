@@ -290,6 +290,7 @@ let recog = null, running = false, finalText = "", restartTimer = null;
 let abortCount = 0, lastStartAt = 0;
 let lastResultAt = 0, watchdogTimer = null;
 let interimText = "", pendingEvaluate = false;
+let lastSpeechAt = 0;
 
 if (!SR) {
   $("unsupported").style.display = "block";
@@ -323,10 +324,11 @@ function startRecognition() {
   recog.interimResults = true;
   recog.onstart = () => { lastStartAt = Date.now(); log("認識開始イベント (lang=" + recog.lang + ")"); };
   recog.onaudiostart = () => log("マイク入力開始");
-  recog.onspeechstart = () => { lastResultAt = Date.now(); log("音声を検出"); };
+  recog.onspeechstart = () => { lastResultAt = Date.now(); lastSpeechAt = Date.now(); log("音声を検出"); };
   recog.onresult = (e) => {
     abortCount = 0;
     lastResultAt = Date.now();
+    lastSpeechAt = Date.now();
     let interim = "";
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const r = e.results[i];
@@ -391,12 +393,20 @@ $("startBtn").addEventListener("click", () => {
   updateButtons();
   setStatus("認識中… テキストを声に出して読んでください", true);
   lastResultAt = Date.now();
+  lastSpeechAt = 0;
   startRecognition();
   // iOS Safariでは間が空くとセッションが生きていても結果が来なくなることがあるため、
   // 一定時間結果がなければ認識を再起動する
   clearInterval(watchdogTimer);
   watchdogTimer = setInterval(() => {
-    if (running && Date.now() - lastResultAt > 5000) {
+    if (!running) return;
+    // 音声が10秒途絶えたら、読み終わりとみなして自動で終了・評価する
+    if (lastSpeechAt && Date.now() - lastSpeechAt > 10000 && (finalText || interimText)) {
+      log("音声が10秒途絶えたため自動終了して評価");
+      stopAndEvaluate();
+      return;
+    }
+    if (Date.now() - lastResultAt > 5000) {
       log("結果が5秒途絶えたため認識を再起動");
       lastResultAt = Date.now();
       if (recog) { try { recog.stop(); } catch {} }
@@ -418,7 +428,7 @@ function finishStop() {
   evaluate();
 }
 
-$("stopBtn").addEventListener("click", () => {
+function stopAndEvaluate() {
   running = false;
   clearTimeout(restartTimer);
   clearInterval(watchdogTimer);
@@ -428,7 +438,8 @@ $("stopBtn").addEventListener("click", () => {
   if (recog) { try { recog.stop(); } catch {} }
   // 終了イベントが来ない場合の保険
   setTimeout(finishStop, 1500);
-});
+}
+$("stopBtn").addEventListener("click", stopAndEvaluate);
 
 // ---------- 評価（差分ハイライト） ----------
 function tokenize(text, lang) {
