@@ -134,9 +134,22 @@
   対応言語はブラウザと端末の設定に依存します。
 </p>
 
+<section>
+  <h2>診断ログ</h2>
+  <div id="debug" class="panel" style="font-family:monospace;font-size:0.8rem;max-height:10em;overflow:auto"></div>
+</section>
+
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
+function log(msg) {
+  const el = $("debug");
+  if (!el) return;
+  const time = new Date().toLocaleTimeString("ja-JP");
+  el.textContent += "[" + time + "] " + msg + "\n";
+  el.scrollTop = el.scrollHeight;
+}
+window.addEventListener("error", (e) => log("JSエラー: " + e.message));
 const sourceEl = $("source"), langEl = $("lang"), statusEl = $("status");
 const transcriptEl = $("transcript");
 
@@ -243,8 +256,10 @@ function speakNext() {
   const voice = pickVoice(langEl.value);
   if (voice) u.voice = voice;
   setStatus("読み上げ中… " + (speakIndex + 1) + " / " + speakQueue.length + " 文");
+  u.onstart = () => log("読み上げ再生開始: " + (speakIndex + 1) + "文目");
   u.onend = () => { speakIndex++; speakNext(); };
   u.onerror = (e) => {
+    log("読み上げエラー: " + e.error);
     if (e.error === "canceled" || e.error === "interrupted") return;
     speakIndex++; speakNext();
   };
@@ -254,10 +269,13 @@ $("speakBtn").addEventListener("click", () => {
   if (speaking) { stopSpeaking(); setStatus("読み上げを停止しました"); return; }
   const text = currentText();
   if (!text) return;
-  if (!pickVoice(langEl.value)) {
-    setStatus("この端末に選択言語の読み上げ音声が見つかりません。端末の設定で音声を追加するか、別の言語をお試しください。");
-    return;
+  const voice = pickVoice(langEl.value);
+  log("読み上げ開始: lang=" + langEl.value + " voice=" + (voice ? voice.name + " (" + voice.lang + ")" : "なし（言語指定のみで試行）"));
+  if (!voice) {
+    setStatus("選択言語の読み上げ音声が見つかりません。言語指定のみで試します（鳴らない場合は端末設定で音声の追加が必要です）。");
   }
+  speechSynthesis.cancel();
+  if (speechSynthesis.resume) speechSynthesis.resume();
   // iOSでは長文を一度に読ませると失敗するため、文ごとに分割して順に読む
   speakQueue = text.split(/(?<=[.!?…。！？])\s+|\n+/).map(s => s.trim()).filter(Boolean);
   speakIndex = 0;
@@ -300,6 +318,9 @@ function startRecognition() {
   recog.lang = langEl.value;
   recog.continuous = true;
   recog.interimResults = true;
+  recog.onstart = () => log("認識開始イベント (lang=" + recog.lang + ")");
+  recog.onaudiostart = () => log("マイク入力開始");
+  recog.onspeechstart = () => log("音声を検出");
   recog.onresult = (e) => {
     let interim = "";
     for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -310,6 +331,7 @@ function startRecognition() {
     renderTranscript(interim);
   };
   recog.onerror = (e) => {
+    log("認識エラー: " + e.error);
     if (e.error === "no-speech" || e.error === "aborted") return;
     if (e.error === "not-allowed" || e.error === "service-not-allowed") {
       running = false;
@@ -324,6 +346,7 @@ function startRecognition() {
     }
   };
   recog.onend = () => {
+    log("認識終了イベント (running=" + running + ")");
     // iOS Safari等で勝手に止まる場合に備え、実行中なら再開する
     if (running) {
       restartTimer = setTimeout(() => { if (running) { try { recog.start(); } catch {} } }, 250);
@@ -423,6 +446,22 @@ function evaluate() {
   $("resultSection").hidden = false;
   $("resultSection").scrollIntoView({ behavior: "smooth", block: "start" });
 }
+
+// ---------- 初期診断 ----------
+log("UA: " + navigator.userAgent);
+log("音声認識API: " + (SR ? "あり" : "なし") + " / 読み上げAPI: " + (window.speechSynthesis ? "あり" : "なし"));
+function logVoices() {
+  if (!window.speechSynthesis) return;
+  const voices = speechSynthesis.getVoices();
+  const match = voices.filter(v => v.lang && v.lang.startsWith(langEl.value.split("-")[0]));
+  log("読み上げ音声: 全" + voices.length + "件、選択言語(" + langEl.value + ")一致 " + match.length + "件" +
+      (match.length ? " [" + match.map(v => v.name).join(", ") + "]" : ""));
+}
+if (window.speechSynthesis) {
+  speechSynthesis.onvoiceschanged = logVoices;
+  logVoices();
+}
+langEl.addEventListener("change", logVoices);
 </script>
 </body>
 </html>
