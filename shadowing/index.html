@@ -235,6 +235,7 @@ let finalText = "", interimText = "";
 let listenStartAt = 0, lastSpeechAt = 0, heard = false;
 let silenceTimer = null, advanceTimer = null, speakWatchdog = null;
 let abortCount = 0, lastStartAt = 0;
+let sessionActive = false, recogRunning = false, listenIgnoreUntil = 0;
 
 if (!SR) {
   $("unsupported").style.display = "block";
@@ -351,25 +352,23 @@ function renderTranscript() {
   }
 }
 
-function startListening() {
-  phase = "listening";
-  updateButtons();
-  finalText = "";
-  interimText = "";
-  heard = false;
-  listenStartAt = Date.now();
-  lastSpeechAt = 0;
-  renderTranscript();
-  setStatus("どうぞ、繰り返してください", true);
-
+// 認識セッションは練習中ずっと維持する（文ごとに止めて再開すると
+// iOSで2文目以降に認識しなくなるため）。読み上げ中・判定中の結果は捨てる。
+function ensureSession() {
+  if (!sessionActive || recogRunning) return;
   recog = new SR();
   recog.lang = langEl.value;
   recog.continuous = true;
   recog.interimResults = true;
-  recog.onstart = () => { lastStartAt = Date.now(); };
-  recog.onspeechstart = () => { heard = true; lastSpeechAt = Date.now(); };
+  recog.onstart = () => { recogRunning = true; lastStartAt = Date.now(); };
+  recog.onspeechstart = () => {
+    if (phase === "listening" && Date.now() > listenIgnoreUntil) {
+      heard = true; lastSpeechAt = Date.now();
+    }
+  };
   recog.onresult = (e) => {
     abortCount = 0;
+    if (phase !== "listening" || Date.now() <= listenIgnoreUntil) return;
     heard = true;
     lastSpeechAt = Date.now();
     let interim = "";
@@ -384,7 +383,7 @@ function startListening() {
   recog.onerror = (e) => {
     if (e.error === "aborted" && Date.now() - lastStartAt < 1500) {
       abortCount++;
-      if (abortCount >= 3 && phase === "listening") {
+      if (abortCount >= 3 && sessionActive) {
         stopAll();
         phase = "idle";
         updateButtons();
@@ -405,21 +404,29 @@ function startListening() {
     }
   };
   recog.onend = () => {
-    // 判定前にセッションが終わったら、少し待って判定する
+    recogRunning = false;
     if (phase === "listening" && heard) {
       setTimeout(() => { if (phase === "listening") judge(); }, 600);
     }
+    if (sessionActive && phase !== "done" && phase !== "idle") {
+      setTimeout(ensureSession, 800);
+    }
   };
   try { recog.start(); } catch {}
-  // 開始イベントが来なければ一度だけ作り直して再試行する
-  const thisRecog = recog;
-  const startCheckAt = Date.now();
-  setTimeout(() => {
-    if (phase === "listening" && recog === thisRecog && lastStartAt < startCheckAt) {
-      try { thisRecog.stop(); } catch {}
-      startListening();
-    }
-  }, 2000);
+}
+
+function startListening() {
+  phase = "listening";
+  updateButtons();
+  finalText = "";
+  interimText = "";
+  heard = false;
+  listenStartAt = Date.now();
+  lastSpeechAt = 0;
+  listenIgnoreUntil = Date.now() + 300;
+  renderTranscript();
+  setStatus("どうぞ、繰り返してください", true);
+  ensureSession();
 
   clearInterval(silenceTimer);
   silenceTimer = setInterval(() => {
@@ -432,13 +439,15 @@ function startListening() {
 
 function stopRecognition() {
   clearInterval(silenceTimer);
-  if (recog) { try { recog.stop(); } catch {} recog = null; }
 }
 
 function stopAll() {
   clearTimeout(advanceTimer);
   clearInterval(speakWatchdog);
-  stopRecognition();
+  clearInterval(silenceTimer);
+  sessionActive = false;
+  if (recog) { try { recog.stop(); } catch {} recog = null; }
+  recogRunning = false;
   if (window.speechSynthesis) speechSynthesis.cancel();
 }
 
@@ -597,6 +606,8 @@ $("startBtn").addEventListener("click", () => {
   abortCount = 0;
   current = 0;
   results = [];
+  sessionActive = true;
+  ensureSession();
   speakSentence();
 });
 $("replayBtn").addEventListener("click", () => {
@@ -611,8 +622,7 @@ $("retryBtn").addEventListener("click", () => {
 $("nextBtn").addEventListener("click", nextSentence);
 $("quitBtn").addEventListener("click", () => {
   clearTimeout(advanceTimer);
-  stopRecognition();
-  if (window.speechSynthesis) speechSynthesis.cancel();
+  stopAll();
   // 判定済みの文があれば結果を表示、なければ最初に戻る
   if (results.some(r => r)) {
     sentences = sentences.slice(0, results.length);
