@@ -457,6 +457,27 @@ function startListening() {
   recogFrame.srcdoc = inner;
   document.body.appendChild(recogFrame);
 
+  // 診断: マイク入力レベルを測る
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const src = ctx.createMediaStreamSource(stream);
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 512;
+    src.connect(analyser);
+    const data = new Uint8Array(analyser.fftSize);
+    let maxLevel = 0;
+    const levelTimer = setInterval(() => {
+      analyser.getByteTimeDomainData(data);
+      for (const v of data) maxLevel = Math.max(maxLevel, Math.abs(v - 128));
+      if (phase !== "listening") {
+        clearInterval(levelTimer);
+        log("マイク入力レベル最大値: " + maxLevel);
+        stream.getTracks().forEach(t => t.stop());
+        ctx.close();
+      }
+    }, 200);
+  }).catch(e => log("レベル測定失敗: " + e.name));
+
   clearInterval(silenceTimer);
   silenceTimer = setInterval(() => {
     if (phase !== "listening") return;
