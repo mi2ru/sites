@@ -567,7 +567,7 @@ function nextSentence() {
     finishAll();
   } else {
     current++;
-    speakSentence();
+    resetAudioSession().then(speakSentence);
   }
 }
 
