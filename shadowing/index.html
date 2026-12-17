@@ -363,7 +363,55 @@ function renderTranscript() {
   }
 }
 
-// 認識は文ごとに開始・停止する。お手本は音声ファイルで再生する。
+// 認識は文ごとに新しいiframeの中で行う。同じページで2回目以降の認識が
+// 音声を拾わなくなるiOS Safariの不具合を避けるため。
+let recogFrame = null;
+
+window.addEventListener("message", (ev) => {
+  const d = ev.data;
+  if (!d || d.kind !== "recog") return;
+  if (d.type === "start") { lastStartAt = Date.now(); log("認識開始イベント"); }
+  else if (d.type === "audiostart") log("マイク入力開始");
+  else if (d.type === "speechstart") { heard = true; lastSpeechAt = Date.now(); log("音声を検出"); }
+  else if (d.type === "result") {
+    abortCount = 0;
+    heard = true;
+    lastSpeechAt = Date.now();
+    log("認識結果");
+    finalText = d.finalText;
+    interimText = d.interimText;
+    renderTranscript();
+  }
+  else if (d.type === "error") {
+    log("認識エラー: " + d.error);
+    if (d.error === "aborted" && Date.now() - lastStartAt < 1500) {
+      abortCount++;
+      if (abortCount >= 3 && phase === "listening") {
+        stopAll();
+        phase = "idle";
+        updateButtons();
+        setStatus("音声認識が開始直後に中断されています。このブラウザでは認識が使えない可能性があります。Safariで開いてお試しください。");
+      }
+    } else if (d.error === "not-allowed" || d.error === "service-not-allowed") {
+      stopAll();
+      phase = "idle";
+      updateButtons();
+      setStatus("マイクの使用が許可されませんでした。ブラウザの設定を確認してください。");
+    } else if (d.error === "language-not-supported") {
+      stopAll();
+      phase = "idle";
+      updateButtons();
+      setStatus("このブラウザ・端末では選択した言語の音声認識が使えません。");
+    }
+  }
+  else if (d.type === "end") {
+    log("認識終了イベント phase=" + phase);
+    if (phase === "listening" && heard) {
+      setTimeout(() => { if (phase === "listening") judge(); }, 600);
+    }
+  }
+});
+
 function startListening() {
   phase = "listening";
   updateButtons();
@@ -374,60 +422,38 @@ function startListening() {
   lastSpeechAt = 0;
   renderTranscript();
   setStatus("どうぞ、繰り返してください", true);
-
   if (window.speechSynthesis) speechSynthesis.cancel();
-  if (!recog) recog = new SR();
-  recog.lang = langEl.value;
-  recog.continuous = true;
-  recog.interimResults = true;
-  recog.onstart = () => { lastStartAt = Date.now(); log("認識開始イベント"); };
-  recog.onaudiostart = () => log("マイク入力開始");
-  recog.onspeechstart = () => { heard = true; lastSpeechAt = Date.now(); log("音声を検出"); };
-  recog.onresult = (e) => {
-    abortCount = 0;
-    heard = true;
-    lastSpeechAt = Date.now();
-    log("認識結果 " + e.results.length + "件");
-    let interim = "";
-    for (let i = e.resultIndex; i < e.results.length; i++) {
-      const r = e.results[i];
-      if (r.isFinal) finalText += r[0].transcript;
-      else interim += r[0].transcript;
-    }
-    interimText = interim;
-    renderTranscript();
-  };
-  recog.onerror = (e) => {
-    log("認識エラー: " + e.error);
-    if (e.error === "aborted" && Date.now() - lastStartAt < 1500) {
-      abortCount++;
-      if (abortCount >= 3 && phase === "listening") {
-        stopAll();
-        phase = "idle";
-        updateButtons();
-        setStatus("音声認識が開始直後に中断されています。このブラウザでは認識が使えない可能性があります。Safariで開いてお試しください。");
-      }
-      return;
-    }
-    if (e.error === "not-allowed" || e.error === "service-not-allowed") {
-      stopAll();
-      phase = "idle";
-      updateButtons();
-      setStatus("マイクの使用が許可されませんでした。ブラウザの設定を確認してください。");
-    } else if (e.error === "language-not-supported") {
-      stopAll();
-      phase = "idle";
-      updateButtons();
-      setStatus("このブラウザ・端末では選択した言語の音声認識が使えません。");
-    }
-  };
-  recog.onend = () => {
-    log("認識終了イベント phase=" + phase);
-    if (phase === "listening" && heard) {
-      setTimeout(() => { if (phase === "listening") judge(); }, 600);
-    }
-  };
-  try { recog.start(); } catch {}
+
+  if (recogFrame) { recogFrame.remove(); recogFrame = null; }
+  const lang = langEl.value;
+  const inner = "<!DOCTYPE html><meta charset=utf-8><script>" +
+    "const SR = window.SpeechRecognition || window.webkitSpeechRecognition;" +
+    "const r = new SR();" +
+    "r.lang = " + JSON.stringify(lang) + ";" +
+    "r.continuous = true; r.interimResults = true;" +
+    "let finalText = '';" +
+    "const post = (type, extra) => parent.postMessage(Object.assign({kind:'recog', type}, extra || {}), '*');" +
+    "r.onstart = () => post('start');" +
+    "r.onaudiostart = () => post('audiostart');" +
+    "r.onspeechstart = () => post('speechstart');" +
+    "r.onresult = (e) => { let interim = '';" +
+    "  for (let i = e.resultIndex; i < e.results.length; i++) {" +
+    "    const res = e.results[i];" +
+    "    if (res.isFinal) finalText += res[0].transcript; else interim += res[0].transcript;" +
+    "  }" +
+    "  post('result', {finalText, interimText: interim}); };" +
+    "r.onerror = (e) => post('error', {error: e.error});" +
+    "r.onend = () => post('end');" +
+    "window.addEventListener('message', (ev) => {" +
+    "  if (ev.data === 'stop') { try { r.stop(); } catch {} }" +
+    "});" +
+    "try { r.start(); } catch (e) { post('error', {error: 'start-failed'}); }" +
+    "<\/script>";
+  recogFrame = document.createElement("iframe");
+  recogFrame.style.display = "none";
+  recogFrame.setAttribute("allow", "microphone");
+  recogFrame.srcdoc = inner;
+  document.body.appendChild(recogFrame);
 
   clearInterval(silenceTimer);
   silenceTimer = setInterval(() => {
@@ -440,14 +466,18 @@ function startListening() {
 
 function stopRecognition() {
   clearInterval(silenceTimer);
-  if (recog) { try { recog.stop(); } catch {} }
+  if (recogFrame) {
+    try { recogFrame.contentWindow.postMessage("stop", "*"); } catch {}
+    const f = recogFrame;
+    recogFrame = null;
+    setTimeout(() => f.remove(), 800);
+  }
 }
 
 function stopAll() {
   clearTimeout(advanceTimer);
   clearInterval(speakWatchdog);
   stopRecognition();
-  recog = null;
   if (window.speechSynthesis) speechSynthesis.cancel();
 }
 
@@ -551,23 +581,13 @@ function judge() {
   advanceTimer = setTimeout(nextSentence, 3000);
 }
 
-async function resetAudioSession() {
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    stream.getTracks().forEach(t => t.stop());
-    log("マイク経路リセット完了");
-  } catch (e) {
-    log("マイク経路リセット失敗: " + e.name);
-  }
-}
-
 function nextSentence() {
   clearTimeout(advanceTimer);
   if (current + 1 >= sentences.length) {
     finishAll();
   } else {
     current++;
-    resetAudioSession().then(speakSentence);
+    speakSentence();
   }
 }
 
