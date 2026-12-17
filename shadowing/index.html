@@ -180,7 +180,16 @@ function log(msg) {
   if (!el) return;
   el.textContent += "[" + new Date().toLocaleTimeString("ja-JP") + "] " + msg + "\n";
   el.scrollTop = el.scrollHeight;
+  try { sessionStorage.setItem("shadowing-log", el.textContent.slice(-4000)); } catch {}
 }
+(function restoreLog() {
+  const el = $("debug");
+  const saved = sessionStorage.getItem("shadowing-log");
+  if (el && saved) {
+    el.textContent = saved + "--- 再読み込み ---\n";
+    el.scrollTop = el.scrollHeight;
+  }
+})();
 const sourceEl = $("source"), langEl = $("lang"), statusEl = $("status");
 const transcriptEl = $("transcript");
 
