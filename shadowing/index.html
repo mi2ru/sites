@@ -342,6 +342,7 @@ function speakSentence() {
     const elapsed = Date.now() - speakStartAt;
     if ((started && !speechSynthesis.speaking && elapsed > 800) || elapsed > estMs) {
       clearInterval(speakWatchdog);
+      log("読み上げ見張りで次へ (started=" + started + " speaking=" + speechSynthesis.speaking + " elapsed=" + elapsed + ")");
       startListening();
     }
   }, 400);
@@ -385,6 +386,7 @@ function startListening() {
     recog.continuous = true;
     recog.interimResults = true;
     recog.onstart = () => { lastStartAt = Date.now(); log("認識開始イベント"); };
+    recog.onaudiostart = () => log("マイク入力開始");
     recog.onspeechstart = () => { heard = true; lastSpeechAt = Date.now(); log("音声を検出"); };
     recog.onresult = (e) => {
       abortCount = 0;
