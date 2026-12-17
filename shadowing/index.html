@@ -310,6 +310,7 @@ function pickVoice(lang) {
 }
 if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => {};
 
+let currentAudio = null;
 function speakSentence() {
   log("読み上げ開始 " + (current + 1) + "文目");
   phase = "speaking";
@@ -319,33 +320,50 @@ function speakSentence() {
   $("progress").textContent = (current + 1) + " / " + sentences.length + " 文目";
   setStatus("お手本を聞いてください…");
   transcriptEl.innerHTML = '<span class="placeholder">読み上げ中…</span>';
-  speechSynthesis.cancel();
-  if (speechSynthesis.resume) speechSynthesis.resume();
-  const u = new SpeechSynthesisUtterance(sentences[current]);
-  u.lang = langEl.value;
-  const voice = pickVoice(langEl.value);
-  if (voice) u.voice = voice;
-  let started = false;
-  const speakStartAt = Date.now();
-  const estMs = Math.min(20000, sentences[current].length * 110 + 4000);
-  u.onstart = () => { started = true; };
-  u.onend = () => { log("読み上げ終了イベント"); if (phase === "speaking") startListening(); };
-  u.onerror = (e) => {
-    if (e.error === "canceled" || e.error === "interrupted") return;
-    if (phase === "speaking") startListening();
+  // ブラウザ読み上げはマイク使用中に再生できないため、音声ファイルとして再生する
+  const tl = langEl.value;
+  const text = sentences[current];
+  const chunks = [];
+  let rest = text;
+  while (rest.length > 150) {
+    let cut = Math.max(rest.lastIndexOf("。", 150), rest.lastIndexOf(".", 150),
+                       rest.lastIndexOf("、", 150), rest.lastIndexOf(",", 150),
+                       rest.lastIndexOf(" ", 150));
+    if (cut < 40) cut = 150;
+    chunks.push(rest.slice(0, cut + 1));
+    rest = rest.slice(cut + 1);
+  }
+  if (rest) chunks.push(rest);
+  let idx = 0;
+  const playNext = () => {
+    if (phase !== "speaking") return;
+    if (idx >= chunks.length) {
+      log("読み上げ終了イベント");
+      startListening();
+      return;
+    }
+    const url = "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=" +
+      encodeURIComponent(tl) + "&q=" + encodeURIComponent(chunks[idx++]);
+    currentAudio = new Audio(url);
+    currentAudio.onended = playNext;
+    currentAudio.onerror = () => { log("音声ファイル再生エラー"); playNext(); };
+    currentAudio.play().then(() => log("音声ファイル再生開始"))
+      .catch((e) => { log("音声ファイル再生失敗: " + e.name); playNext(); });
   };
-  speechSynthesis.speak(u);
-  // iOSでは読み上げ終了イベントが来ないことがあるため、見張りで次へ進める
+  playNext();
+  // 再生終了イベントが来ない場合の見張り
+  const speakStartAt = Date.now();
+  const estMs = Math.min(30000, text.length * 220 + 6000);
   clearInterval(speakWatchdog);
   speakWatchdog = setInterval(() => {
     if (phase !== "speaking") { clearInterval(speakWatchdog); return; }
-    const elapsed = Date.now() - speakStartAt;
-    if ((started && !speechSynthesis.speaking && elapsed > 800) || elapsed > estMs) {
+    if (Date.now() - speakStartAt > estMs) {
       clearInterval(speakWatchdog);
-      log("読み上げ見張りで次へ (started=" + started + " speaking=" + speechSynthesis.speaking + " elapsed=" + elapsed + ")");
+      log("読み上げ見張りで次へ");
+      if (currentAudio) { try { currentAudio.pause(); } catch {} }
       startListening();
     }
-  }, 400);
+  }, 500);
 }
 
 // ---------- 認識 ----------
@@ -364,28 +382,30 @@ function renderTranscript() {
   }
 }
 
-// 認識は文ごとに開始・停止する。次の文へはタップで進む
-// （iOSでは自動遷移だと2文目以降に音声を拾わないため、操作を挟んで検証する）。
-function startListening() {
-  phase = "listening";
-  updateButtons();
-  finalText = "";
-  interimText = "";
-  heard = false;
-  listenStartAt = Date.now();
-  lastSpeechAt = 0;
-  renderTranscript();
-  setStatus("どうぞ、繰り返してください", true);
+// 認識セッションは練習中ずっと維持する。読み上げ中・判定中の結果は捨てる。
+let sessionActive = false, recogRunning = false, listenIgnoreUntil = 0;
+let sessionReadyCb = null;
 
+function ensureSession() {
+  if (!sessionActive || recogRunning) return;
   recog = new SR();
   recog.lang = langEl.value;
   recog.continuous = true;
   recog.interimResults = true;
   recog.onstart = () => { lastStartAt = Date.now(); log("認識開始イベント"); };
-  recog.onaudiostart = () => log("マイク入力開始");
-  recog.onspeechstart = () => { heard = true; lastSpeechAt = Date.now(); log("音声を検出"); };
+  recog.onaudiostart = () => {
+    recogRunning = true;
+    log("マイク入力開始");
+    if (sessionReadyCb) { const cb = sessionReadyCb; sessionReadyCb = null; cb(); }
+  };
+  recog.onspeechstart = () => {
+    if (phase === "listening" && Date.now() > listenIgnoreUntil) {
+      heard = true; lastSpeechAt = Date.now(); log("音声を検出");
+    }
+  };
   recog.onresult = (e) => {
     abortCount = 0;
+    if (phase !== "listening" || Date.now() <= listenIgnoreUntil) return;
     heard = true;
     lastSpeechAt = Date.now();
     log("認識結果 " + e.results.length + "件");
@@ -402,7 +422,7 @@ function startListening() {
     log("認識エラー: " + e.error);
     if (e.error === "aborted" && Date.now() - lastStartAt < 1500) {
       abortCount++;
-      if (abortCount >= 3 && phase === "listening") {
+      if (abortCount >= 3 && sessionActive) {
         stopAll();
         phase = "idle";
         updateButtons();
@@ -424,11 +444,29 @@ function startListening() {
   };
   recog.onend = () => {
     log("認識終了イベント phase=" + phase);
+    recogRunning = false;
     if (phase === "listening" && heard) {
       setTimeout(() => { if (phase === "listening") judge(); }, 600);
     }
+    if (sessionActive && phase !== "done" && phase !== "idle") {
+      setTimeout(ensureSession, 500);
+    }
   };
   try { recog.start(); } catch {}
+}
+
+function startListening() {
+  phase = "listening";
+  updateButtons();
+  finalText = "";
+  interimText = "";
+  heard = false;
+  listenStartAt = Date.now();
+  lastSpeechAt = 0;
+  listenIgnoreUntil = Date.now() + 300;
+  renderTranscript();
+  setStatus("どうぞ、繰り返してください", true);
+  ensureSession();
 
   clearInterval(silenceTimer);
   silenceTimer = setInterval(() => {
@@ -441,13 +479,17 @@ function startListening() {
 
 function stopRecognition() {
   clearInterval(silenceTimer);
-  if (recog) { try { recog.stop(); } catch {} recog = null; }
 }
 
 function stopAll() {
   clearTimeout(advanceTimer);
   clearInterval(speakWatchdog);
-  stopRecognition();
+  clearInterval(silenceTimer);
+  sessionActive = false;
+  sessionReadyCb = null;
+  if (recog) { try { recog.stop(); } catch {} recog = null; }
+  recogRunning = false;
+  if (currentAudio) { try { currentAudio.pause(); } catch {} currentAudio = null; }
   if (window.speechSynthesis) speechSynthesis.cancel();
 }
 
@@ -547,7 +589,8 @@ function judge() {
   setStatus("一致率 " + rate + "%");
   updateButtons();
 
-  setStatus("判定しました。「次へ」を押してください。");
+  clearTimeout(advanceTimer);
+  advanceTimer = setTimeout(nextSentence, 3000);
 }
 
 function nextSentence() {
@@ -606,7 +649,13 @@ $("startBtn").addEventListener("click", () => {
   abortCount = 0;
   current = 0;
   results = [];
-  speakSentence();
+  sessionActive = true;
+  setStatus("マイクを準備しています…");
+  let begun = false;
+  const begin = () => { if (!begun) { begun = true; speakSentence(); } };
+  sessionReadyCb = begin;
+  ensureSession();
+  setTimeout(begin, 4000);
 });
 $("replayBtn").addEventListener("click", () => {
   clearTimeout(advanceTimer);
