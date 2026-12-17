@@ -379,8 +379,7 @@ function startListening() {
   renderTranscript();
   setStatus("どうぞ、繰り返してください", true);
 
-  setTimeout(() => {
-    if (phase !== "listening") return;
+  {
     recog = new SR();
     recog.lang = langEl.value;
     recog.continuous = true;
@@ -436,7 +435,7 @@ function startListening() {
       }
     };
     try { recog.start(); } catch {}
-  }, 700);
+  }
 
   clearInterval(silenceTimer);
   silenceTimer = setInterval(() => {
