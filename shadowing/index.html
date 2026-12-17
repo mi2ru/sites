@@ -277,6 +277,7 @@ $("confirmBtn").addEventListener("click", () => {
 });
 
 $("editBtn").addEventListener("click", () => {
+  sessionStorage.removeItem("shadowing-state");
   stopAll();
   $("playSection").hidden = true;
   $("setupSection").hidden = false;
@@ -578,7 +579,19 @@ function judge() {
   updateButtons();
 
   clearTimeout(advanceTimer);
-  advanceTimer = setTimeout(nextSentence, 3000);
+  if (current + 1 >= sentences.length) {
+    sessionStorage.removeItem("shadowing-state");
+    advanceTimer = setTimeout(nextSentence, 3000);
+  } else {
+    // iOSでは同じページで2回目以降の認識が音声を拾わないため、
+    // 状態を保存してページを再読み込みし、「次へ」のタップで続ける
+    sessionStorage.setItem("shadowing-state", JSON.stringify({
+      text: sourceEl.value, lang: langEl.value,
+      sentences, current, results,
+    }));
+    setStatus("一致率 " + rate + "%（次の文へ進みます…）");
+    advanceTimer = setTimeout(() => location.reload(), 3000);
+  }
 }
 
 function nextSentence() {
@@ -650,6 +663,7 @@ $("retryBtn").addEventListener("click", () => {
 $("nextBtn").addEventListener("click", nextSentence);
 $("quitBtn").addEventListener("click", () => {
   clearTimeout(advanceTimer);
+  sessionStorage.removeItem("shadowing-state");
   stopAll();
   // 判定済みの文があれば結果を表示、なければ最初に戻る
   if (results.some(r => r)) {
@@ -660,6 +674,38 @@ $("quitBtn").addEventListener("click", () => {
     setStatus("全" + sentences.length + "文です。スタートを押してください。");
   }
 });
+
+// ---------- 再読み込み後の復元 ----------
+(function restoreState() {
+  let saved = null;
+  try { saved = JSON.parse(sessionStorage.getItem("shadowing-state")); } catch {}
+  if (!saved || !saved.sentences || !saved.sentences.length) return;
+  sourceEl.value = saved.text || "";
+  langEl.value = saved.lang || "";
+  sentences = saved.sentences;
+  current = saved.current;
+  results = saved.results || [];
+  phase = "judged";
+  $("setupSection").hidden = true;
+  $("playSection").hidden = false;
+  $("resultSection").hidden = true;
+  $("progress").textContent = (current + 1) + " / " + sentences.length + " 文目";
+  const r = results[current];
+  if (r) {
+    const lab = LABELS.find(l => l.text === r.label);
+    const jl = $("judgeLabel");
+    jl.textContent = r.label;
+    jl.className = lab ? lab.cls : "";
+    jl.hidden = false;
+    const pv = $("pairView");
+    renderPair(pv, r, langEl.value);
+    pv.hidden = false;
+    transcriptEl.innerHTML = '<span class="placeholder">判定済みです。</span>';
+  }
+  setStatus("「次へ」を押すと次の文のお手本が読み上げられます。");
+  updateButtons();
+  log("状態を復元 " + (current + 1) + "文目判定済み");
+})();
 </script>
 </body>
 </html>
