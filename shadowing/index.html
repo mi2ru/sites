@@ -364,9 +364,79 @@ function renderTranscript() {
   }
 }
 
-// 認識は文ごとに開始・停止する。停止完了を待ってから次へ進み、
-// 開始前に少し間を置く（iOSで再開直後に認識しなくなる問題への対策）。
-let pendingAfterEnd = null;
+// 認識セッションは練習中ずっと維持する。文ごとに開始し直すと
+// iOSで2文目以降に音声を拾わなくなるため。読み上げ中・判定中の結果は捨てる。
+let sessionActive = false, recogRunning = false, listenIgnoreUntil = 0;
+let sessionReadyCb = null;
+
+function ensureSession() {
+  if (!sessionActive || recogRunning) return;
+  recog = new SR();
+  recog.lang = langEl.value;
+  recog.continuous = true;
+  recog.interimResults = true;
+  recog.onstart = () => { lastStartAt = Date.now(); log("認識開始イベント"); };
+  recog.onaudiostart = () => {
+    recogRunning = true;
+    log("マイク入力開始");
+    if (sessionReadyCb) { const cb = sessionReadyCb; sessionReadyCb = null; cb(); }
+  };
+  recog.onspeechstart = () => {
+    if (phase === "listening" && Date.now() > listenIgnoreUntil) {
+      heard = true; lastSpeechAt = Date.now(); log("音声を検出");
+    }
+  };
+  recog.onresult = (e) => {
+    abortCount = 0;
+    if (phase !== "listening" || Date.now() <= listenIgnoreUntil) return;
+    heard = true;
+    lastSpeechAt = Date.now();
+    log("認識結果 " + e.results.length + "件");
+    let interim = "";
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const r = e.results[i];
+      if (r.isFinal) finalText += r[0].transcript;
+      else interim += r[0].transcript;
+    }
+    interimText = interim;
+    renderTranscript();
+  };
+  recog.onerror = (e) => {
+    log("認識エラー: " + e.error);
+    if (e.error === "aborted" && Date.now() - lastStartAt < 1500) {
+      abortCount++;
+      if (abortCount >= 3 && sessionActive) {
+        stopAll();
+        phase = "idle";
+        updateButtons();
+        setStatus("音声認識が開始直後に中断されています。このブラウザでは認識が使えない可能性があります。Safariで開いてお試しください。");
+      }
+      return;
+    }
+    if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+      stopAll();
+      phase = "idle";
+      updateButtons();
+      setStatus("マイクの使用が許可されませんでした。ブラウザの設定を確認してください。");
+    } else if (e.error === "language-not-supported") {
+      stopAll();
+      phase = "idle";
+      updateButtons();
+      setStatus("このブラウザ・端末では選択した言語の音声認識が使えません。");
+    }
+  };
+  recog.onend = () => {
+    log("認識終了イベント phase=" + phase);
+    recogRunning = false;
+    if (phase === "listening" && heard) {
+      setTimeout(() => { if (phase === "listening") judge(); }, 600);
+    }
+    if (sessionActive && phase !== "done" && phase !== "idle") {
+      setTimeout(ensureSession, 500);
+    }
+  };
+  try { recog.start(); } catch {}
+}
 
 function startListening() {
   phase = "listening";
@@ -376,66 +446,10 @@ function startListening() {
   heard = false;
   listenStartAt = Date.now();
   lastSpeechAt = 0;
+  listenIgnoreUntil = Date.now() + 300;
   renderTranscript();
   setStatus("どうぞ、繰り返してください", true);
-
-  {
-    recog = new SR();
-    recog.lang = langEl.value;
-    recog.continuous = true;
-    recog.interimResults = true;
-    recog.onstart = () => { lastStartAt = Date.now(); log("認識開始イベント"); };
-    recog.onaudiostart = () => log("マイク入力開始");
-    recog.onspeechstart = () => { heard = true; lastSpeechAt = Date.now(); log("音声を検出"); };
-    recog.onresult = (e) => {
-      abortCount = 0;
-      log("認識結果 " + e.results.length + "件");
-      heard = true;
-      lastSpeechAt = Date.now();
-      let interim = "";
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        const r = e.results[i];
-        if (r.isFinal) finalText += r[0].transcript;
-        else interim += r[0].transcript;
-      }
-      interimText = interim;
-      renderTranscript();
-    };
-    recog.onerror = (e) => {
-      log("認識エラー: " + e.error);
-      if (e.error === "aborted" && Date.now() - lastStartAt < 1500) {
-        abortCount++;
-        if (abortCount >= 3 && phase === "listening") {
-          stopAll();
-          phase = "idle";
-          updateButtons();
-          setStatus("音声認識が開始直後に中断されています。このブラウザでは認識が使えない可能性があります。Safariで開いてお試しください。");
-        }
-        return;
-      }
-      if (e.error === "not-allowed" || e.error === "service-not-allowed") {
-        stopAll();
-        phase = "idle";
-        updateButtons();
-        setStatus("マイクの使用が許可されませんでした。ブラウザの設定を確認してください。");
-      } else if (e.error === "language-not-supported") {
-        stopAll();
-        phase = "idle";
-        updateButtons();
-        setStatus("このブラウザ・端末では選択した言語の音声認識が使えません。");
-      }
-    };
-    recog.onend = () => {
-      log("認識終了イベント phase=" + phase);
-      const cb = pendingAfterEnd;
-      pendingAfterEnd = null;
-      if (cb) { cb(); return; }
-      if (phase === "listening" && heard) {
-        setTimeout(() => { if (phase === "listening") judge(); }, 600);
-      }
-    };
-    try { recog.start(); } catch {}
-  }
+  ensureSession();
 
   clearInterval(silenceTimer);
   silenceTimer = setInterval(() => {
@@ -446,18 +460,6 @@ function startListening() {
   }, 400);
 }
 
-// 認識を止め、終了イベントを待ってから次へ進む（最大1.5秒）
-function stopRecognitionAndWait(cb) {
-  clearInterval(silenceTimer);
-  if (!recog) { cb(); return; }
-  const r = recog;
-  recog = null;
-  let done = false;
-  pendingAfterEnd = () => { if (!done) { done = true; cb(); } };
-  try { r.stop(); } catch {}
-  setTimeout(() => { if (!done) { done = true; pendingAfterEnd = null; cb(); } }, 1500);
-}
-
 function stopRecognition() {
   clearInterval(silenceTimer);
 }
@@ -466,8 +468,10 @@ function stopAll() {
   clearTimeout(advanceTimer);
   clearInterval(speakWatchdog);
   clearInterval(silenceTimer);
-  pendingAfterEnd = null;
+  sessionActive = false;
+  sessionReadyCb = null;
   if (recog) { try { recog.stop(); } catch {} recog = null; }
+  recogRunning = false;
   if (window.speechSynthesis) speechSynthesis.cancel();
 }
 
@@ -548,7 +552,7 @@ function judge() {
   log("判定 final=" + JSON.stringify(finalText) + " interim=" + JSON.stringify(interimText));
   if (phase !== "listening") return;
   phase = "judged";
-  stopRecognitionAndWait(() => {});
+  stopRecognition();
   const recText = (finalText + interimText).trim();
   const srcTokens = tokenize(sentences[current], langEl.value);
   const recTokens = tokenize(recText, langEl.value);
@@ -627,11 +631,17 @@ $("startBtn").addEventListener("click", () => {
   abortCount = 0;
   current = 0;
   results = [];
-  speakSentence();
+  sessionActive = true;
+  setStatus("マイクを準備しています…");
+  let begun = false;
+  const begin = () => { if (!begun) { begun = true; speakSentence(); } };
+  sessionReadyCb = begin;
+  ensureSession();
+  setTimeout(begin, 4000);
 });
 $("replayBtn").addEventListener("click", () => {
   clearTimeout(advanceTimer);
-  stopRecognitionAndWait(speakSentence);
+  speakSentence();
 });
 $("retryBtn").addEventListener("click", () => {
   clearTimeout(advanceTimer);
