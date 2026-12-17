@@ -246,6 +246,7 @@ let finalText = "", interimText = "";
 let listenStartAt = 0, lastSpeechAt = 0, heard = false;
 let silenceTimer = null, advanceTimer = null, speakWatchdog = null;
 let abortCount = 0, lastStartAt = 0;
+let restoredFromReload = false;
 
 if (!SR) {
   $("unsupported").style.display = "block";
@@ -585,13 +586,17 @@ function judge() {
   } else {
     // iOSでは同じページで2回目以降の認識が音声を拾わないため、
     // 状態を保存してページを再読み込みし、「次へ」のタップで続ける
-    sessionStorage.setItem("shadowing-state", JSON.stringify({
-      text: sourceEl.value, lang: langEl.value,
-      sentences, current, results,
-    }));
     setStatus("一致率 " + rate + "%（次の文へ進みます…）");
-    advanceTimer = setTimeout(() => location.reload(), 3000);
+    advanceTimer = setTimeout(saveAndReload, 3000);
   }
+}
+
+function saveAndReload() {
+  sessionStorage.setItem("shadowing-state", JSON.stringify({
+    text: sourceEl.value, lang: langEl.value,
+    sentences, current, results,
+  }));
+  location.reload();
 }
 
 function nextSentence() {
@@ -654,13 +659,19 @@ $("startBtn").addEventListener("click", () => {
 });
 $("replayBtn").addEventListener("click", () => {
   clearTimeout(advanceTimer);
+  if (phase === "judged" && !restoredFromReload) { saveAndReload(); return; }
   speakSentence();
 });
 $("retryBtn").addEventListener("click", () => {
   clearTimeout(advanceTimer);
+  if (!restoredFromReload) { saveAndReload(); return; }
   startListening();
 });
-$("nextBtn").addEventListener("click", nextSentence);
+$("nextBtn").addEventListener("click", () => {
+  clearTimeout(advanceTimer);
+  if (!restoredFromReload) { saveAndReload(); return; }
+  nextSentence();
+});
 $("quitBtn").addEventListener("click", () => {
   clearTimeout(advanceTimer);
   sessionStorage.removeItem("shadowing-state");
@@ -702,6 +713,7 @@ $("quitBtn").addEventListener("click", () => {
     pv.hidden = false;
     transcriptEl.innerHTML = '<span class="placeholder">判定済みです。</span>';
   }
+  restoredFromReload = true;
   setStatus("「次へ」を押すと次の文のお手本が読み上げられます。");
   updateButtons();
   log("状態を復元 " + (current + 1) + "文目判定済み");
