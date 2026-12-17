@@ -233,7 +233,7 @@ let results = [];         // {src, rec, rate, label}
 let recog = null;
 let finalText = "", interimText = "";
 let listenStartAt = 0, lastSpeechAt = 0, heard = false;
-let silenceTimer = null, advanceTimer = null;
+let silenceTimer = null, advanceTimer = null, speakWatchdog = null;
 let abortCount = 0, lastStartAt = 0;
 
 if (!SR) {
@@ -313,12 +313,26 @@ function speakSentence() {
   u.lang = langEl.value;
   const voice = pickVoice(langEl.value);
   if (voice) u.voice = voice;
+  let started = false;
+  const speakStartAt = Date.now();
+  const estMs = Math.min(20000, sentences[current].length * 110 + 4000);
+  u.onstart = () => { started = true; };
   u.onend = () => { if (phase === "speaking") startListening(); };
   u.onerror = (e) => {
     if (e.error === "canceled" || e.error === "interrupted") return;
     if (phase === "speaking") startListening();
   };
   speechSynthesis.speak(u);
+  // iOSでは読み上げ終了イベントが来ないことがあるため、見張りで次へ進める
+  clearInterval(speakWatchdog);
+  speakWatchdog = setInterval(() => {
+    if (phase !== "speaking") { clearInterval(speakWatchdog); return; }
+    const elapsed = Date.now() - speakStartAt;
+    if ((started && !speechSynthesis.speaking && elapsed > 800) || elapsed > estMs) {
+      clearInterval(speakWatchdog);
+      startListening();
+    }
+  }, 400);
 }
 
 // ---------- 認識 ----------
@@ -397,6 +411,15 @@ function startListening() {
     }
   };
   try { recog.start(); } catch {}
+  // 開始イベントが来なければ一度だけ作り直して再試行する
+  const thisRecog = recog;
+  const startCheckAt = Date.now();
+  setTimeout(() => {
+    if (phase === "listening" && recog === thisRecog && lastStartAt < startCheckAt) {
+      try { thisRecog.stop(); } catch {}
+      startListening();
+    }
+  }, 2000);
 
   clearInterval(silenceTimer);
   silenceTimer = setInterval(() => {
@@ -414,6 +437,7 @@ function stopRecognition() {
 
 function stopAll() {
   clearTimeout(advanceTimer);
+  clearInterval(speakWatchdog);
   stopRecognition();
   if (window.speechSynthesis) speechSynthesis.cancel();
 }
