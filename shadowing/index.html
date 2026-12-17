@@ -162,6 +162,11 @@
   <p class="note">iPhoneではSafariで開いてください（Braveなど他のブラウザでは音声認識が動作しない場合があります）。読み上げの音が出ない場合は、消音スイッチと音量を確認してください。イヤホンを使うとお手本の音をマイクが拾いにくくなります。</p>
 </section>
 
+<section>
+  <h2>診断ログ</h2>
+  <div id="debug" class="panel" style="font-family:monospace;font-size:0.8rem;max-height:10em;overflow:auto"></div>
+</section>
+
 <p class="note">
   音声はブラウザ経由でApple（Safari）またはGoogle（Chrome）のサーバーで処理されます。このページ自体は音声やテキストを保存・送信しません。
   対応言語はブラウザと端末の設定に依存します。
@@ -170,6 +175,12 @@
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
+function log(msg) {
+  const el = $("debug");
+  if (!el) return;
+  el.textContent += "[" + new Date().toLocaleTimeString("ja-JP") + "] " + msg + "\n";
+  el.scrollTop = el.scrollHeight;
+}
 const sourceEl = $("source"), langEl = $("lang"), statusEl = $("status");
 const transcriptEl = $("transcript");
 
@@ -300,6 +311,7 @@ function pickVoice(lang) {
 if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => {};
 
 function speakSentence() {
+  log("読み上げ開始 " + (current + 1) + "文目");
   phase = "speaking";
   updateButtons();
   $("judgeLabel").hidden = true;
@@ -317,7 +329,7 @@ function speakSentence() {
   const speakStartAt = Date.now();
   const estMs = Math.min(20000, sentences[current].length * 110 + 4000);
   u.onstart = () => { started = true; };
-  u.onend = () => { if (phase === "speaking") startListening(); };
+  u.onend = () => { log("読み上げ終了イベント"); if (phase === "speaking") startListening(); };
   u.onerror = (e) => {
     if (e.error === "canceled" || e.error === "interrupted") return;
     if (phase === "speaking") startListening();
@@ -372,10 +384,11 @@ function startListening() {
     recog.lang = langEl.value;
     recog.continuous = true;
     recog.interimResults = true;
-    recog.onstart = () => { lastStartAt = Date.now(); };
-    recog.onspeechstart = () => { heard = true; lastSpeechAt = Date.now(); };
+    recog.onstart = () => { lastStartAt = Date.now(); log("認識開始イベント"); };
+    recog.onspeechstart = () => { heard = true; lastSpeechAt = Date.now(); log("音声を検出"); };
     recog.onresult = (e) => {
       abortCount = 0;
+      log("認識結果 " + e.results.length + "件");
       heard = true;
       lastSpeechAt = Date.now();
       let interim = "";
@@ -388,6 +401,7 @@ function startListening() {
       renderTranscript();
     };
     recog.onerror = (e) => {
+      log("認識エラー: " + e.error);
       if (e.error === "aborted" && Date.now() - lastStartAt < 1500) {
         abortCount++;
         if (abortCount >= 3 && phase === "listening") {
@@ -411,6 +425,7 @@ function startListening() {
       }
     };
     recog.onend = () => {
+      log("認識終了イベント phase=" + phase);
       const cb = pendingAfterEnd;
       pendingAfterEnd = null;
       if (cb) { cb(); return; }
@@ -529,6 +544,7 @@ function renderPair(container, pair, lang) {
 }
 
 function judge() {
+  log("判定 final=" + JSON.stringify(finalText) + " interim=" + JSON.stringify(interimText));
   if (phase !== "listening") return;
   phase = "judged";
   stopRecognitionAndWait(() => {});
