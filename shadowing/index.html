@@ -310,7 +310,6 @@ function pickVoice(lang) {
 }
 if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => {};
 
-let currentAudio = null;
 function speakSentence() {
   log("読み上げ開始 " + (current + 1) + "文目");
   phase = "speaking";
@@ -320,50 +319,32 @@ function speakSentence() {
   $("progress").textContent = (current + 1) + " / " + sentences.length + " 文目";
   setStatus("お手本を聞いてください…");
   transcriptEl.innerHTML = '<span class="placeholder">読み上げ中…</span>';
-  // ブラウザ読み上げはマイク使用中に再生できないため、音声ファイルとして再生する
-  const tl = langEl.value;
-  const text = sentences[current];
-  const chunks = [];
-  let rest = text;
-  while (rest.length > 150) {
-    let cut = Math.max(rest.lastIndexOf("。", 150), rest.lastIndexOf(".", 150),
-                       rest.lastIndexOf("、", 150), rest.lastIndexOf(",", 150),
-                       rest.lastIndexOf(" ", 150));
-    if (cut < 40) cut = 150;
-    chunks.push(rest.slice(0, cut + 1));
-    rest = rest.slice(cut + 1);
-  }
-  if (rest) chunks.push(rest);
-  let idx = 0;
-  const playNext = () => {
-    if (phase !== "speaking") return;
-    if (idx >= chunks.length) {
-      log("読み上げ終了イベント");
-      startListening();
-      return;
-    }
-    const url = "https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=" +
-      encodeURIComponent(tl) + "&q=" + encodeURIComponent(chunks[idx++]);
-    currentAudio = new Audio(url);
-    currentAudio.onended = playNext;
-    currentAudio.onerror = () => { log("音声ファイル再生エラー"); playNext(); };
-    currentAudio.play().then(() => log("音声ファイル再生開始"))
-      .catch((e) => { log("音声ファイル再生失敗: " + e.name); playNext(); });
-  };
-  playNext();
-  // 再生終了イベントが来ない場合の見張り
+  speechSynthesis.cancel();
+  if (speechSynthesis.resume) speechSynthesis.resume();
+  const u = new SpeechSynthesisUtterance(sentences[current]);
+  u.lang = langEl.value;
+  const voice = pickVoice(langEl.value);
+  if (voice) u.voice = voice;
+  let started = false;
   const speakStartAt = Date.now();
-  const estMs = Math.min(30000, text.length * 220 + 6000);
+  const estMs = Math.min(20000, sentences[current].length * 110 + 4000);
+  u.onstart = () => { started = true; };
+  u.onend = () => { log("読み上げ終了イベント"); if (phase === "speaking") startListening(); };
+  u.onerror = (e) => {
+    if (e.error === "canceled" || e.error === "interrupted") return;
+    if (phase === "speaking") startListening();
+  };
+  speechSynthesis.speak(u);
   clearInterval(speakWatchdog);
   speakWatchdog = setInterval(() => {
     if (phase !== "speaking") { clearInterval(speakWatchdog); return; }
-    if (Date.now() - speakStartAt > estMs) {
+    const elapsed = Date.now() - speakStartAt;
+    if ((started && !speechSynthesis.speaking && elapsed > 800) || elapsed > estMs) {
       clearInterval(speakWatchdog);
-      log("読み上げ見張りで次へ");
-      if (currentAudio) { try { currentAudio.pause(); } catch {} }
+      log("読み上げ見張りで次へ (started=" + started + " speaking=" + speechSynthesis.speaking + " elapsed=" + elapsed + ")");
       startListening();
     }
-  }, 500);
+  }, 400);
 }
 
 // ---------- 認識 ----------
@@ -394,7 +375,8 @@ function startListening() {
   renderTranscript();
   setStatus("どうぞ、繰り返してください", true);
 
-  recog = new SR();
+  if (window.speechSynthesis) speechSynthesis.cancel();
+  if (!recog) recog = new SR();
   recog.lang = langEl.value;
   recog.continuous = true;
   recog.interimResults = true;
@@ -458,14 +440,14 @@ function startListening() {
 
 function stopRecognition() {
   clearInterval(silenceTimer);
-  if (recog) { try { recog.stop(); } catch {} recog = null; }
+  if (recog) { try { recog.stop(); } catch {} }
 }
 
 function stopAll() {
   clearTimeout(advanceTimer);
   clearInterval(speakWatchdog);
   stopRecognition();
-  if (currentAudio) { try { currentAudio.pause(); } catch {} currentAudio = null; }
+  recog = null;
   if (window.speechSynthesis) speechSynthesis.cancel();
 }
 
@@ -567,6 +549,16 @@ function judge() {
 
   clearTimeout(advanceTimer);
   advanceTimer = setTimeout(nextSentence, 3000);
+}
+
+async function resetAudioSession() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    stream.getTracks().forEach(t => t.stop());
+    log("マイク経路リセット完了");
+  } catch (e) {
+    log("マイク経路リセット失敗: " + e.name);
+  }
 }
 
 function nextSentence() {
